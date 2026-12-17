@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { ApiError, getParcel } from '@/api/parcels'
 import { useNotify } from '@/composables/useNotify'
-import { statusColor, type Parcel } from '@/types/parcel'
+import { statusColor, type Parcel, type ParcelStatus } from '@/types/parcel'
 
 const props = defineProps<{
   parcelId: number | null
@@ -12,6 +12,13 @@ const emit = defineEmits<{
   close: []
   edit: [parcel: Parcel]
 }>()
+
+const FLOW_STEPS: readonly ParcelStatus[] = [
+  'PENDING',
+  'PACKED',
+  'SHIPPED',
+  'DELIVERED',
+]
 
 const notify = useNotify()
 const loading = ref(false)
@@ -30,6 +37,13 @@ const canEdit = computed(
   () =>
     parcel.value?.status === 'PENDING' || parcel.value?.status === 'PACKED',
 )
+
+const currentStepIndex = computed(() => {
+  if (!parcel.value) {
+    return -1
+  }
+  return FLOW_STEPS.indexOf(parcel.value.status)
+})
 
 function formatDate(iso: string): string {
   const date = new Date(iso)
@@ -60,22 +74,29 @@ watch(
 </script>
 
 <template>
-  <v-dialog v-model="dialogOpen" max-width="620">
-    <v-card rounded="lg" class="overflow-hidden">
+  <v-dialog v-model="dialogOpen" max-width="660">
+    <v-card rounded="lg" class="parcel-detail-card overflow-hidden">
       <v-progress-linear v-if="loading" indeterminate color="primary" />
 
       <template v-if="parcel">
-        <div class="d-flex align-center justify-space-between px-6 pt-5 pb-4 ga-3">
+        <div
+          class="d-flex align-center justify-space-between px-6 pt-5 pb-4 ga-3 bg-grey-lighten-5"
+        >
           <div class="d-flex align-center ga-3">
-            <v-avatar color="primary" variant="tonal" rounded="lg" size="42">
+            <v-avatar color="primary" variant="flat" rounded="lg" size="44">
               <v-icon icon="mdi-package-variant-closed" />
             </v-avatar>
             <div>
-              <div class="d-flex align-center ga-2">
+              <div class="d-flex align-center flex-wrap ga-2">
                 <span class="tracking-code text-h6 font-weight-bold text-primary">
                   {{ parcel.tracking_number }}
                 </span>
-                <v-chip :color="statusColor[parcel.status]" size="small" label>
+                <v-chip
+                  :color="statusColor[parcel.status]"
+                  size="small"
+                  variant="flat"
+                  label
+                >
                   {{ parcel.status }}
                 </v-chip>
               </div>
@@ -95,78 +116,145 @@ watch(
 
         <v-divider />
 
-        <v-card-text class="px-6 py-5">
-          <v-row dense>
-            <v-col cols="12" sm="4">
-              <div class="detail-label">Sender</div>
-              <div class="text-body-2 font-weight-medium">
-                {{ parcel.sender_name }}
-              </div>
-            </v-col>
-            <v-col cols="12" sm="4">
-              <div class="detail-label">Receiver</div>
-              <div class="text-body-2 font-weight-medium">
-                {{ parcel.receiver_name }}
-              </div>
-            </v-col>
-            <v-col cols="12" sm="4">
-              <div class="detail-label">Receiver Phone</div>
-              <div class="text-body-2 font-weight-medium">
-                {{ parcel.receiver_phone }}
-              </div>
-            </v-col>
-          </v-row>
-
-          <v-divider class="my-4" />
-
-          <div class="detail-label mb-1">Delivery Address</div>
-          <div class="text-body-2 font-weight-medium mb-3">
-            {{ parcel.destination }}
+        <div class="px-6 py-3 bg-grey-lighten-5 border-b">
+          <div
+            v-if="parcel.status === 'CANCELLED'"
+            class="d-flex align-center ga-2 text-error text-body-2 font-weight-medium"
+          >
+            <v-icon icon="mdi-close-circle-outline" size="18" />
+            <span>This parcel has been cancelled and closed.</span>
           </div>
-          <v-row dense class="bg-grey-lighten-5 rounded-lg pa-3">
-            <v-col cols="12" sm="6">
-              <div class="detail-label">House No. / Street</div>
-              <div class="text-body-2">{{ parcel.address_line }}</div>
-            </v-col>
-            <v-col cols="6" sm="3">
-              <div class="detail-label">Subdistrict</div>
-              <div class="text-body-2">{{ parcel.subdistrict }}</div>
-            </v-col>
-            <v-col cols="6" sm="3">
-              <div class="detail-label">District</div>
-              <div class="text-body-2">{{ parcel.district }}</div>
-            </v-col>
-            <v-col cols="6" sm="6" class="mt-2">
-              <div class="detail-label">Province</div>
-              <div class="text-body-2">{{ parcel.province }}</div>
-            </v-col>
-            <v-col cols="6" sm="6" class="mt-2">
-              <div class="detail-label">Postal Code</div>
-              <div class="text-body-2 font-weight-medium">
-                {{ parcel.postal_code }}
+          <div v-else class="d-flex align-center justify-space-between ga-1">
+            <template v-for="(step, idx) in FLOW_STEPS" :key="step">
+              <div class="d-flex align-center ga-1">
+                <v-icon
+                  :icon="
+                    idx <= currentStepIndex
+                      ? 'mdi-check-circle'
+                      : 'mdi-circle-outline'
+                  "
+                  :color="idx <= currentStepIndex ? statusColor[parcel.status] : 'grey'"
+                  size="18"
+                />
+                <span
+                  class="text-caption font-weight-bold"
+                  :class="
+                    idx <= currentStepIndex
+                      ? 'text-high-emphasis'
+                      : 'text-medium-emphasis'
+                  "
+                >
+                  {{ step }}
+                </span>
               </div>
+              <v-divider
+                v-if="idx < FLOW_STEPS.length - 1"
+                class="flex-grow-1 mx-1"
+                :color="idx < currentStepIndex ? statusColor[parcel.status] : undefined"
+              />
+            </template>
+          </div>
+        </div>
+
+        <v-card-text class="px-6 py-5">
+          <v-row>
+            <v-col cols="12" sm="6">
+              <v-sheet border rounded="lg" class="pa-3 bg-grey-lighten-5 h-100">
+                <div class="detail-label d-flex align-center ga-1 mb-1">
+                  <v-icon icon="mdi-account-arrow-up-outline" size="14" />
+                  Sender
+                </div>
+                <div class="text-body-1 font-weight-bold">
+                  {{ parcel.sender_name }}
+                </div>
+              </v-sheet>
+            </v-col>
+
+            <v-col cols="12" sm="6">
+              <v-sheet border rounded="lg" class="pa-3 bg-grey-lighten-5 h-100">
+                <div class="detail-label d-flex align-center ga-1 mb-1">
+                  <v-icon icon="mdi-account-arrow-down-outline" size="14" />
+                  Receiver
+                </div>
+                <div class="text-body-1 font-weight-bold">
+                  {{ parcel.receiver_name }}
+                </div>
+                <div
+                  class="text-body-2 text-medium-emphasis d-flex align-center ga-1 mt-1"
+                >
+                  <v-icon icon="mdi-phone-outline" size="14" />
+                  {{ parcel.receiver_phone }}
+                </div>
+              </v-sheet>
             </v-col>
           </v-row>
 
-          <v-divider class="my-4" />
+          <v-sheet border rounded="lg" class="pa-4 mt-4">
+            <div class="detail-label d-flex align-center ga-1 mb-1">
+              <v-icon icon="mdi-map-marker-outline" size="14" color="primary" />
+              Delivery Address
+            </div>
+            <div class="text-body-1 font-weight-medium mb-3">
+              {{ parcel.destination }}
+            </div>
 
-          <v-row dense>
-            <v-col cols="12" class="mb-2">
-              <div class="detail-label">Notes</div>
-              <div class="text-body-2">
-                {{ parcel.notes || '—' }}
+            <v-divider class="mb-3" />
+
+            <v-row dense>
+              <v-col cols="12" sm="6">
+                <div class="detail-label">House No. / Street</div>
+                <div class="text-body-2">{{ parcel.address_line }}</div>
+              </v-col>
+              <v-col cols="6" sm="3">
+                <div class="detail-label">Subdistrict</div>
+                <div class="text-body-2">{{ parcel.subdistrict }}</div>
+              </v-col>
+              <v-col cols="6" sm="3">
+                <div class="detail-label">District</div>
+                <div class="text-body-2">{{ parcel.district }}</div>
+              </v-col>
+              <v-col cols="6" sm="6" class="mt-2">
+                <div class="detail-label">Province</div>
+                <div class="text-body-2">{{ parcel.province }}</div>
+              </v-col>
+              <v-col cols="6" sm="6" class="mt-2">
+                <div class="detail-label">Postal Code</div>
+                <div class="text-body-2 font-weight-bold text-primary">
+                  {{ parcel.postal_code }}
+                </div>
+              </v-col>
+            </v-row>
+          </v-sheet>
+
+          <v-sheet
+            v-if="parcel.notes"
+            border
+            rounded="lg"
+            color="amber-lighten-5"
+            class="pa-3 mt-4"
+          >
+            <div class="detail-label d-flex align-center ga-1 mb-1">
+              <v-icon icon="mdi-note-text-outline" size="14" />
+              Notes
+            </div>
+            <div class="text-body-2 font-weight-medium">{{ parcel.notes }}</div>
+          </v-sheet>
+
+          <v-row dense class="mt-4">
+            <v-col cols="12" sm="6">
+              <div
+                class="text-caption text-medium-emphasis d-flex align-center ga-1"
+              >
+                <v-icon icon="mdi-clock-plus-outline" size="14" />
+                <span>Created: {{ formatDate(parcel.created_at) }}</span>
               </div>
             </v-col>
             <v-col cols="12" sm="6">
-              <div class="detail-label">Created At</div>
-              <div class="text-caption text-medium-emphasis">
-                {{ formatDate(parcel.created_at) }}
-              </div>
-            </v-col>
-            <v-col cols="12" sm="6">
-              <div class="detail-label">Updated At</div>
-              <div class="text-caption text-medium-emphasis">
-                {{ formatDate(parcel.updated_at) }}
+              <div
+                class="text-caption text-medium-emphasis d-flex align-center ga-1"
+              >
+                <v-icon icon="mdi-clock-edit-outline" size="14" />
+                <span>Updated: {{ formatDate(parcel.updated_at) }}</span>
               </div>
             </v-col>
           </v-row>
@@ -174,18 +262,21 @@ watch(
 
         <v-divider />
 
-        <v-card-actions class="px-6 py-3">
+        <v-card-actions class="px-6 py-3 bg-grey-lighten-5">
           <v-btn
             v-if="canEdit"
-            variant="tonal"
+            variant="flat"
             color="primary"
+            rounded="lg"
             prepend-icon="mdi-pencil-outline"
             @click="emit('edit', parcel)"
           >
             Edit Parcel
           </v-btn>
           <v-spacer />
-          <v-btn variant="text" @click="emit('close')">Close</v-btn>
+          <v-btn variant="outlined" rounded="lg" @click="emit('close')">
+            Close
+          </v-btn>
         </v-card-actions>
       </template>
 
@@ -197,6 +288,10 @@ watch(
 </template>
 
 <style scoped>
+.parcel-detail-card {
+  border-top: 4px solid rgb(var(--v-theme-primary));
+}
+
 .tracking-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   letter-spacing: 0.02em;
@@ -207,6 +302,6 @@ watch(
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: rgba(var(--v-theme-on-surface), 0.6);
+  color: rgba(var(--v-theme-on-surface), 0.62);
 }
 </style>
