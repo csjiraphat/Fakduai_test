@@ -1,0 +1,147 @@
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.cache import Cache
+from app.config import settings
+from app.errors import (
+    DuplicateTrackingNumber,
+    InvalidStatusTransition,
+    ParcelNotFound,
+)
+from app.models import Parcel, ParcelStatus
+from app.schemas import ParcelCreate, ParcelOut, ParcelPage
+
+ALLOWED_TRANSITIONS: dict[ParcelStatus, frozenset[ParcelStatus]] = {
+    ParcelStatus.PENDING: frozenset({ParcelStatus.PACKED, ParcelStatus.CANCELLED}),
+    ParcelStatus.PACKED: frozenset({ParcelStatus.SHIPPED, ParcelStatus.CANCELLED}),
+    ParcelStatus.SHIPPED: frozenset({ParcelStatus.DELIVERED}),
+    ParcelStatus.DELIVERED: frozenset(),
+    ParcelStatus.CANCELLED: frozenset(),
+}
+
+_STATUS_ORDER: dict[ParcelStatus, int] = {
+    status: idx for idx, status in enumerate(ParcelStatus)
+}
+
+
+def cache_key(parcel_id: int) -> str:
+    """Return the Redis key for a single parcel."""
+    return f"parcel:{parcel_id}"
+
+
+def _ordered_allowed(status: ParcelStatus) -> list[ParcelStatus]:
+    return sorted(ALLOWED_TRANSITIONS[status], key=_STATUS_ORDER.__getitem__)
+
+
+def ensure_transition(current: ParcelStatus | str, target: ParcelStatus) -> None:
+    """Validate that moving from current to target is permitted."""
+    current_status = ParcelStatus(current)
+    allowed = _ordered_allowed(current_status)
+    if target not in ALLOWED_TRANSITIONS[current_status]:
+        raise InvalidStatusTransition(
+            current_status=current_status.value,
+            requested_status=target.value,
+            allowed_transitions=[s.value for s in allowed],
+        )
+
+
+def to_out(parcel: Parcel) -> ParcelOut:
+    """Convert an ORM Parcel into ParcelOut with computed allowed_transitions."""
+    status = ParcelStatus(parcel.status)
+    return ParcelOut(
+        id=parcel.id,
+        tracking_number=parcel.tracking_number,
+        sender_name=parcel.sender_name,
+        receiver_name=parcel.receiver_name,
+        destination=parcel.destination,
+        status=status,
+        allowed_transitions=_ordered_allowed(status),
+        created_at=parcel.created_at,
+        updated_at=parcel.updated_at,
+    )
+
+
+def create_parcel(db: Session, payload: ParcelCreate) -> ParcelOut:
+    """Create a new parcel in PENDING status, enforcing unique tracking_number."""
+    parcel = Parcel(
+        tracking_number=payload.tracking_number,
+        sender_name=payload.sender_name,
+        receiver_name=payload.receiver_name,
+        destination=payload.destination,
+        status=ParcelStatus.PENDING,
+    )
+    db.add(parcel)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise DuplicateTrackingNumber(payload.tracking_number) from exc
+    db.refresh(parcel)
+    return to_out(parcel)
+
+
+def list_parcels(
+    db: Session,
+    page: int,
+    page_size: int,
+    status: ParcelStatus | None = None,
+) -> ParcelPage:
+    """Return a paginated, newest-first list of parcels with optional status filter."""
+    filters = [Parcel.status == status] if status is not None else []
+    total = db.scalar(select(func.count(Parcel.id)).where(*filters)) or 0
+    offset = (page - 1) * page_size
+    rows = db.scalars(
+        select(Parcel)
+        .where(*filters)
+        .order_by(Parcel.created_at.desc(), Parcel.id.desc())
+        .offset(offset)
+        .limit(page_size)
+    ).all()
+    return ParcelPage(
+        items=[to_out(row) for row in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+def get_parcel(db: Session, cache: Cache, parcel_id: int) -> ParcelOut:
+    """Fetch a single parcel using cache-aside on Redis."""
+    key = cache_key(parcel_id)
+    cached = cache.get(key)
+    if cached is not None:
+        try:
+            return ParcelOut.model_validate_json(cached)
+        except Exception:
+            # Ignore malformed cache entry and fall back to PostgreSQL.
+            pass
+
+    parcel = db.get(Parcel, parcel_id)
+    if parcel is None:
+        raise ParcelNotFound(parcel_id)
+
+    out = to_out(parcel)
+    cache.set(key, out.model_dump_json(), settings.CACHE_TTL_SECONDS)
+    return out
+
+
+def update_status(
+    db: Session,
+    cache: Cache,
+    parcel_id: int,
+    target: ParcelStatus,
+) -> ParcelOut:
+    """Lock the parcel row, validate the transition, commit, then invalidate cache."""
+    parcel = db.scalars(
+        select(Parcel).where(Parcel.id == parcel_id).with_for_update()
+    ).one_or_none()
+    if parcel is None:
+        raise ParcelNotFound(parcel_id)
+
+    ensure_transition(parcel.status, target)
+    parcel.status = target
+    db.commit()
+    cache.delete(cache_key(parcel_id))
+    db.refresh(parcel)
+    return to_out(parcel)
