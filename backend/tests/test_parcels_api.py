@@ -195,3 +195,82 @@ def test_list_parcels_validation_errors(
     res = client.get("/parcels", params=params)
     assert res.status_code == 422
     assert res.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize("status", [ParcelStatus.PENDING, ParcelStatus.PACKED])
+def test_edit_parcel_allowed_when_pending_or_packed(
+    client: TestClient, make_parcel, status: ParcelStatus
+) -> None:
+    parcel = make_parcel(status=status, tracking_number="EDIT-1")
+    res = client.patch(
+        f"/parcels/{parcel.id}",
+        json=_valid_payload(
+            tracking_number="EDIT-1-UPDATED",
+            receiver_name="สมศรี",
+            receiver_phone="0899998888",
+            address_line="100/2 ถ.สีลม",
+            subdistrict="สีลม",
+            district="บางรัก",
+            province="กรุงเทพมหานคร",
+            postal_code="10500",
+            notes="โทรแจ้งก่อน",
+        ),
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["tracking_number"] == "EDIT-1-UPDATED"
+    assert body["receiver_name"] == "สมศรี"
+    assert body["destination"] == "100/2 ถ.สีลม, สีลม, บางรัก, กรุงเทพมหานคร 10500"
+    assert body["notes"] == "โทรแจ้งก่อน"
+
+
+@pytest.mark.parametrize(
+    "status", [ParcelStatus.SHIPPED, ParcelStatus.DELIVERED, ParcelStatus.CANCELLED]
+)
+def test_edit_parcel_forbidden_after_shipped_or_final(
+    client: TestClient, make_parcel, status: ParcelStatus
+) -> None:
+    parcel = make_parcel(status=status, tracking_number=f"NOEDIT-{status.value}")
+    res = client.patch(f"/parcels/{parcel.id}", json=_valid_payload())
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "PARCEL_ACTION_NOT_ALLOWED"
+
+
+def test_edit_parcel_duplicate_tracking_number_returns_409(
+    client: TestClient, make_parcel
+) -> None:
+    make_parcel(status=ParcelStatus.PENDING, tracking_number="EXISTING-TRK")
+    target = make_parcel(status=ParcelStatus.PENDING, tracking_number="TARGET-TRK")
+    res = client.patch(
+        f"/parcels/{target.id}",
+        json=_valid_payload(tracking_number="EXISTING-TRK"),
+    )
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "DUPLICATE_TRACKING_NUMBER"
+
+
+@pytest.mark.parametrize("status", [ParcelStatus.PENDING, ParcelStatus.CANCELLED])
+def test_delete_parcel_allowed_when_pending_or_cancelled(
+    client: TestClient, make_parcel, status: ParcelStatus
+) -> None:
+    parcel = make_parcel(status=status, tracking_number=f"DEL-{status.value}")
+    res = client.delete(f"/parcels/{parcel.id}")
+    assert res.status_code == 204
+    assert client.get(f"/parcels/{parcel.id}").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "status", [ParcelStatus.PACKED, ParcelStatus.SHIPPED, ParcelStatus.DELIVERED]
+)
+def test_delete_parcel_forbidden_when_packed_shipped_or_delivered(
+    client: TestClient, make_parcel, status: ParcelStatus
+) -> None:
+    parcel = make_parcel(status=status, tracking_number=f"NODEL-{status.value}")
+    res = client.delete(f"/parcels/{parcel.id}")
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "PARCEL_ACTION_NOT_ALLOWED"
+
+
+def test_edit_and_delete_unknown_parcel_return_404(client: TestClient) -> None:
+    assert client.patch("/parcels/99999", json=_valid_payload()).status_code == 404
+    assert client.delete("/parcels/99999").status_code == 404
