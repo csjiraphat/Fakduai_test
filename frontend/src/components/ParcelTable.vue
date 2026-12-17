@@ -31,7 +31,7 @@ const editingParcel = ref<Parcel | null>(null)
 const deletingParcel = ref<Parcel | null>(null)
 const deleting = ref(false)
 const headerCreateRef = ref<HTMLElement | null>(null)
-const showMobileFab = ref(false)
+const showCreateFab = ref(false)
 let headerObserver: IntersectionObserver | null = null
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
@@ -138,7 +138,7 @@ onMounted(() => {
   if (headerCreateRef.value && typeof IntersectionObserver !== 'undefined') {
     headerObserver = new IntersectionObserver(
       ([entry]) => {
-        showMobileFab.value = !entry.isIntersecting
+        showCreateFab.value = !entry.isIntersecting
       },
       { threshold: 0 },
     )
@@ -578,12 +578,12 @@ onBeforeUnmount(() => {
 
     <v-scale-transition>
       <v-btn
-        v-if="!mdAndUp && showMobileFab"
+        v-if="showCreateFab"
         icon="mdi-plus"
         color="primary"
         size="large"
         elevation="6"
-        class="mobile-create-fab"
+        class="create-fab"
         title="Create Parcel"
         @click="emit('create')"
       />
@@ -615,10 +615,10 @@ onBeforeUnmount(() => {
   text-decoration-color: currentColor;
 }
 
-.mobile-create-fab {
+.create-fab {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: 24px;
+  bottom: 24px;
   z-index: 1000;
 }
 
