@@ -35,10 +35,16 @@ Constraints live in `.agents/rules/frontend.md`; data shapes in AGENTS.md.
    receiver, destination, status chip, updated at, actions.
 6. **StatusActions.vue** - props `parcel`; renders one small button per value
    in `parcel.allowed_transitions` (CANCELLED styled as error/outlined);
-   emits `changed` / `failed`. Shows "-" when the list is empty.
-7. **CreateParcelForm.vue** - `v-form` with four `v-text-field`s, rules
-   `v => !!v?.trim() || 'Required'` and max length; submit trims values,
-   calls the API, maps 422 `details[].field` to field errors, emits `created`.
+   clicking any status or Cancel button opens a confirmation `v-dialog` with
+   parcel context (`tracking_number`, current status, target status) and
+   Confirm/Cancel buttons with loading/disabled state while patching; emits
+   `changed` / `failed`. Shows "-" when the list is empty.
+7. **CreateParcelForm.vue** - `v-form` with four `v-text-field`s (`tracking_number`,
+   `sender_name`, `receiver_name`, `destination`), each with a persistent
+   above-field `<label>` and `placeholder`, rules `v => !!v?.trim() || 'Required'`
+   and max length; submit trims values, calls the API, maps 422 `details[].field`
+   to field errors, includes `tracking_number` in the success notification,
+   emits `created`.
 8. **App.vue** - layout: form card on top, table below; wires `created` to
    "reset to page 1 and reload".
 
@@ -59,9 +65,13 @@ Constraints live in `.agents/rules/frontend.md`; data shapes in AGENTS.md.
 - [ ] `npm run type-check` and `npm run build` pass with no errors.
 - [ ] Paging, page size and status filter hit the API with correct params;
       filter change resets to page 1; total shown correctly.
-- [ ] Create: blank/whitespace fields blocked client-side; server 422 and 409
-      (duplicate) messages appear; success resets form and reloads page 1.
-- [ ] Only allowed status buttons render; DELIVERED/CANCELLED rows show none.
+- [ ] Create: blank/whitespace fields blocked client-side; persistent above-field
+      labels and placeholders on all 4 fields; server 422 and 409 (duplicate)
+      messages appear; success notification shows `tracking_number`, resets form
+      and reloads page 1.
+- [ ] Only allowed status buttons render; DELIVERED/CANCELLED rows show none;
+      clicking any status or Cancel button opens a confirmation dialog before
+      patching.
 - [ ] Loading indicators on table, submit and the clicked status button;
       no double submit.
 - [ ] Status change 409 shows the API message and refreshes the row.
