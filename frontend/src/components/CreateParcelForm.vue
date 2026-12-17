@@ -189,7 +189,7 @@ async function onSubmit(): Promise<void> {
 <template>
   <v-dialog
     :model-value="props.modelValue"
-    max-width="860"
+    max-width="960"
     scrollable
     :persistent="submitting"
     @update:model-value="
@@ -323,7 +323,7 @@ async function onSubmit(): Promise<void> {
 
         <div class="section-title mt-5 mb-3">Delivery Address</div>
         <v-row>
-          <v-col cols="12" md="4">
+          <v-col cols="12" md="6">
             <label for="parcel-address-line" class="field-label d-block mb-1">
               House No. / Street / Soi
             </label>
@@ -344,7 +344,7 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
 
-          <v-col cols="12" sm="6" md="2">
+          <v-col cols="12" md="6">
             <label for="parcel-province" class="field-label d-block mb-1">
               Province (จังหวัด)
             </label>
@@ -367,7 +367,7 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
 
-          <v-col cols="12" sm="6" md="2">
+          <v-col cols="12" sm="4">
             <label for="parcel-district" class="field-label d-block mb-1">
               District (อำเภอ/เขต)
             </label>
@@ -391,7 +391,7 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
 
-          <v-col cols="12" sm="6" md="2">
+          <v-col cols="12" sm="4">
             <label for="parcel-subdistrict" class="field-label d-block mb-1">
               Subdistrict (ตำบล/แขวง)
             </label>
@@ -415,7 +415,7 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
 
-          <v-col cols="12" sm="6" md="2">
+          <v-col cols="12" sm="4">
             <label for="parcel-postal-code" class="field-label d-block mb-1">
               Postal Code
             </label>
