@@ -32,7 +32,25 @@ const deletingParcel = ref<Parcel | null>(null)
 const deleting = ref(false)
 const headerCreateRef = ref<HTMLElement | null>(null)
 const showCreateFab = ref(false)
-let headerObserver: IntersectionObserver | null = null
+let rafId: number | null = null
+
+function updateFabVisibility(): void {
+  if (!headerCreateRef.value) {
+    return
+  }
+  const rect = headerCreateRef.value.getBoundingClientRect()
+  showCreateFab.value = rect.bottom < 64
+}
+
+function scheduleFabUpdate(): void {
+  if (rafId !== null) {
+    return
+  }
+  rafId = window.requestAnimationFrame(() => {
+    rafId = null
+    updateFabVisibility()
+  })
+}
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
 const statusOptions: Array<{ title: string; value: ParcelStatus | null }> = [
@@ -135,19 +153,17 @@ onMounted(() => {
   if (!mdAndUp.value) {
     void loadParcels()
   }
-  if (headerCreateRef.value && typeof IntersectionObserver !== 'undefined') {
-    headerObserver = new IntersectionObserver(
-      ([entry]) => {
-        showCreateFab.value = !entry.isIntersecting
-      },
-      { threshold: 0 },
-    )
-    headerObserver.observe(headerCreateRef.value)
-  }
+  updateFabVisibility()
+  window.addEventListener('scroll', scheduleFabUpdate, { passive: true })
+  window.addEventListener('resize', scheduleFabUpdate, { passive: true })
 })
 
 onBeforeUnmount(() => {
-  headerObserver?.disconnect()
+  window.removeEventListener('scroll', scheduleFabUpdate)
+  window.removeEventListener('resize', scheduleFabUpdate)
+  if (rafId !== null) {
+    window.cancelAnimationFrame(rafId)
+  }
 })
 </script>
 
@@ -617,8 +633,8 @@ onBeforeUnmount(() => {
 
 .create-fab {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   z-index: 1000;
 }
 
