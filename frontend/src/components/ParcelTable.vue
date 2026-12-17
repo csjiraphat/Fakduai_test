@@ -343,6 +343,7 @@ defineExpose({ resetAndReload })
     <ParcelDetailDialog
       :parcel-id="detailParcelId"
       @close="detailParcelId = null"
+      @updated="loadParcels"
       @edit="
         (p) => {
           detailParcelId = null
