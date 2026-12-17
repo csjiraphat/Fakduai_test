@@ -31,6 +31,8 @@ description: How the agent works on this repo - scope, planning, testing, git an
   exact versions in `requirements.txt` / `package-lock.json`.
 
 ## Git
+- Always work on a separate branch; never commit or work directly on `main`.
+  Always ask permission before merging into `main`.
 - Small commits, one logical change each, Conventional Commits style:
   `feat(backend): add status transition service`, `test: ...`, `chore(docker): ...`.
 - Never commit `.env`, credentials, `node_modules/`, `.venv/`, `dist/`,
