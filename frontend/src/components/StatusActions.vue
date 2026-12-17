@@ -167,9 +167,9 @@ async function confirmTransition(): Promise<void> {
             <v-icon icon="mdi-alert-circle-outline" size="18" />
             <span>Cancelling a parcel is final and cannot be undone.</span>
           </div>
-          <div v-else class="d-flex align-center justify-space-between ga-1">
+          <div v-else class="d-flex align-center justify-space-between flex-nowrap ga-1">
             <template v-for="(step, idx) in FLOW_STEPS" :key="step">
-              <div class="d-flex align-center ga-1">
+              <div class="d-flex align-center ga-1 flex-shrink-0">
                 <v-icon
                   :icon="
                     idx === targetStepIndex
@@ -185,10 +185,10 @@ async function confirmTransition(): Promise<void> {
                         ? statusColor[parcel.status]
                         : 'grey'
                   "
-                  size="18"
+                  size="16"
                 />
                 <span
-                  class="text-caption font-weight-bold"
+                  class="stepper-label font-weight-bold"
                   :class="
                     idx <= targetStepIndex
                       ? 'text-high-emphasis'
@@ -200,7 +200,7 @@ async function confirmTransition(): Promise<void> {
               </div>
               <v-divider
                 v-if="idx < FLOW_STEPS.length - 1"
-                class="flex-grow-1 mx-1"
+                class="flex-grow-1 mx-1 stepper-line"
                 :color="idx < targetStepIndex ? statusColor[confirmTarget] : undefined"
               />
             </template>
@@ -208,7 +208,7 @@ async function confirmTransition(): Promise<void> {
         </div>
 
         <v-card-text class="px-6 py-5">
-          <div class="d-flex align-center justify-space-between ga-3">
+          <div class="d-flex flex-column flex-sm-row align-stretch align-sm-center justify-space-between ga-3">
             <v-sheet border rounded="lg" class="pa-3 bg-grey-lighten-5 flex-grow-1">
               <div class="step-label mb-1">Current Status</div>
               <v-chip :color="statusColor[parcel.status]" size="small" label>
@@ -216,7 +216,16 @@ async function confirmTransition(): Promise<void> {
               </v-chip>
             </v-sheet>
 
-            <v-icon icon="mdi-arrow-right" color="medium-emphasis" />
+            <v-icon
+              icon="mdi-arrow-right"
+              color="medium-emphasis"
+              class="d-none d-sm-flex"
+            />
+            <v-icon
+              icon="mdi-arrow-down"
+              color="medium-emphasis"
+              class="d-flex d-sm-none align-self-center"
+            />
 
             <v-sheet border rounded="lg" class="pa-3 bg-grey-lighten-5 flex-grow-1">
               <div class="step-label mb-1">New Status</div>
@@ -293,5 +302,21 @@ async function confirmTransition(): Promise<void> {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: rgba(var(--v-theme-on-surface), 0.62);
+}
+
+.stepper-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.stepper-line {
+  min-width: 8px;
+}
+
+@media (min-width: 600px) {
+  .stepper-label {
+    font-size: 0.75rem;
+  }
 }
 </style>

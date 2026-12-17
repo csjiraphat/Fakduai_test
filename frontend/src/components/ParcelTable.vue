@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useDisplay } from 'vuetify'
 import { ApiError, deleteParcel, listParcels } from '@/api/parcels'
 import EditParcelDialog from '@/components/EditParcelDialog.vue'
 import ParcelDetailDialog from '@/components/ParcelDetailDialog.vue'
@@ -12,6 +13,11 @@ import {
   type ParcelStatus,
 } from '@/types/parcel'
 
+const emit = defineEmits<{
+  create: []
+}>()
+
+const { mdAndUp } = useDisplay()
 const notify = useNotify()
 
 const items = ref<Parcel[]>([])
@@ -24,6 +30,9 @@ const detailParcelId = ref<number | null>(null)
 const editingParcel = ref<Parcel | null>(null)
 const deletingParcel = ref<Parcel | null>(null)
 const deleting = ref(false)
+const headerCreateRef = ref<HTMLElement | null>(null)
+const showCreateFab = ref(false)
+let headerObserver: IntersectionObserver | null = null
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
 const statusOptions: Array<{ title: string; value: ParcelStatus | null }> = [
@@ -121,12 +130,31 @@ async function confirmDelete(): Promise<void> {
 }
 
 defineExpose({ resetAndReload })
+
+onMounted(() => {
+  if (!mdAndUp.value) {
+    void loadParcels()
+  }
+  if (headerCreateRef.value && typeof IntersectionObserver !== 'undefined') {
+    headerObserver = new IntersectionObserver(
+      ([entry]) => {
+        showCreateFab.value = !entry.isIntersecting
+      },
+      { threshold: 0 },
+    )
+    headerObserver.observe(headerCreateRef.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  headerObserver?.disconnect()
+})
 </script>
 
 <template>
   <v-card rounded="lg" elevation="1" border class="parcel-table-card">
     <div
-      class="d-flex flex-wrap align-center justify-space-between ga-4 px-6 pt-5 pb-4"
+      class="d-flex flex-wrap align-center justify-space-between ga-3 px-4 px-sm-6 pt-4 pt-sm-5 pb-4"
     >
       <div class="d-flex align-center ga-3">
         <v-avatar color="primary" variant="tonal" rounded="lg" size="42">
@@ -145,24 +173,41 @@ defineExpose({ resetAndReload })
         </div>
       </div>
 
-      <v-select
-        v-model="statusFilter"
-        :items="statusOptions"
-        label="Filter by status"
-        prepend-inner-icon="mdi-filter-variant"
-        density="compact"
-        variant="outlined"
-        rounded="lg"
-        bg-color="grey-lighten-5"
-        hide-details
-        style="min-width: 210px; max-width: 230px"
-        @update:model-value="onStatusFilterChange"
-      />
+      <div class="d-flex flex-wrap align-center ga-2 w-100 w-md-auto justify-end">
+        <v-select
+          v-model="statusFilter"
+          :items="statusOptions"
+          label="Filter by status"
+          prepend-inner-icon="mdi-filter-variant"
+          density="compact"
+          variant="outlined"
+          rounded="lg"
+          bg-color="grey-lighten-5"
+          hide-details
+          class="flex-grow-1 flex-sm-grow-0"
+          style="min-width: 170px"
+          @update:model-value="onStatusFilterChange"
+        />
+        <div ref="headerCreateRef" class="flex-grow-1 flex-sm-grow-0">
+          <v-btn
+            color="primary"
+            variant="flat"
+            rounded="lg"
+            prepend-icon="mdi-plus"
+            block
+            @click="emit('create')"
+          >
+            <span class="d-none d-sm-inline">Create Parcel</span>
+            <span class="d-inline d-sm-none">Create</span>
+          </v-btn>
+        </div>
+      </div>
     </div>
 
     <v-divider />
 
     <v-data-table-server
+      v-if="mdAndUp"
       v-model:page="page"
       v-model:items-per-page="pageSize"
       :headers="headers"
@@ -340,6 +385,145 @@ defineExpose({ resetAndReload })
       </template>
     </v-data-table-server>
 
+    <div v-else>
+      <v-progress-linear v-if="loading" indeterminate color="primary" />
+
+      <div v-if="items.length === 0 && !loading" class="py-10 text-center text-medium-emphasis px-4">
+        <v-icon
+          icon="mdi-package-variant-closed-remove"
+          size="36"
+          class="mb-2 opacity-60"
+        />
+        <div class="text-body-1 font-weight-medium">No parcels</div>
+        <div class="text-caption">
+          Try changing the status filter or click Create Parcel above.
+        </div>
+      </div>
+
+      <div v-else class="d-flex flex-column ga-3 pa-3 pa-sm-4 bg-grey-lighten-5">
+        <v-sheet
+          v-for="(item, index) in items"
+          :key="item.id"
+          border
+          rounded="lg"
+          class="pa-3 bg-white"
+        >
+          <div class="d-flex align-center justify-space-between ga-2 mb-2">
+            <div class="d-flex align-center ga-2">
+              <span class="text-caption text-medium-emphasis font-weight-bold">
+                #{{ (page - 1) * pageSize + index + 1 }}
+              </span>
+              <button
+                type="button"
+                class="tracking-btn tracking-code font-weight-bold text-primary"
+                @click="detailParcelId = item.id"
+              >
+                {{ item.tracking_number }}
+              </button>
+            </div>
+            <v-chip :color="statusColor[item.status]" size="x-small" label>
+              {{ item.status }}
+            </v-chip>
+          </div>
+
+          <div class="text-body-2 mb-1">
+            <span class="text-medium-emphasis">From:</span>
+            <span class="font-weight-medium ml-1">{{ item.sender_name }}</span>
+            <span class="mx-1 text-medium-emphasis">→</span>
+            <span class="font-weight-medium">{{ item.receiver_name }}</span>
+            <span class="text-caption text-medium-emphasis ml-1">
+              ({{ item.receiver_phone }})
+            </span>
+          </div>
+
+          <div class="text-caption text-medium-emphasis mb-1">
+            <v-icon icon="mdi-map-marker-outline" size="13" class="mr-1" />
+            {{ item.destination }}
+          </div>
+
+          <div
+            v-if="item.notes"
+            class="text-caption text-medium-emphasis mb-2"
+          >
+            <v-icon icon="mdi-note-text-outline" size="13" class="mr-1" />
+            {{ item.notes }}
+          </div>
+
+          <v-divider class="my-2" />
+
+          <div class="d-flex flex-wrap align-center justify-space-between ga-2">
+            <StatusActions
+              :parcel="item"
+              @changed="loadParcels"
+              @failed="handleStatusFailed"
+            />
+            <div class="d-inline-flex align-center ga-1 ml-auto">
+              <v-btn
+                icon="mdi-eye-outline"
+                size="small"
+                variant="text"
+                color="secondary"
+                title="View details"
+                @click="detailParcelId = item.id"
+              />
+              <v-btn
+                icon="mdi-pencil-outline"
+                size="small"
+                variant="text"
+                color="primary"
+                :disabled="!canEdit(item)"
+                title="Edit parcel"
+                @click="editingParcel = item"
+              />
+              <v-btn
+                icon="mdi-delete-outline"
+                size="small"
+                variant="text"
+                color="error"
+                :disabled="!canDelete(item)"
+                title="Delete parcel"
+                @click="deletingParcel = item"
+              />
+            </div>
+          </div>
+        </v-sheet>
+      </div>
+
+      <v-divider />
+      <div
+        class="d-flex flex-wrap align-center justify-space-between ga-3 px-4 py-3"
+      >
+        <div class="d-flex align-center ga-2">
+          <span class="text-body-2 text-medium-emphasis">Per page:</span>
+          <v-select
+            v-model="pageSize"
+            :items="[10, 20, 50, 100]"
+            density="compact"
+            variant="outlined"
+            hide-details
+            style="width: 84px"
+            @update:model-value="onPageSizeChange"
+          />
+        </div>
+
+        <div class="d-flex flex-wrap align-center ga-2 ml-auto">
+          <span class="text-caption text-medium-emphasis">
+            Page <strong>{{ page }}</strong> of <strong>{{ totalPages }}</strong>
+            ({{ total }})
+          </span>
+          <v-pagination
+            v-model="page"
+            :length="totalPages"
+            :total-visible="3"
+            density="compact"
+            rounded="lg"
+            active-color="primary"
+            @update:model-value="loadParcels"
+          />
+        </div>
+      </div>
+    </div>
+
     <ParcelDetailDialog
       :parcel-id="detailParcelId"
       @close="detailParcelId = null"
@@ -391,6 +575,19 @@ defineExpose({ resetAndReload })
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <v-scale-transition>
+      <v-btn
+        v-if="showCreateFab"
+        icon="mdi-plus"
+        color="primary"
+        size="large"
+        elevation="6"
+        class="create-fab"
+        title="Create Parcel"
+        @click="emit('create')"
+      />
+    </v-scale-transition>
   </v-card>
 </template>
 
@@ -416,6 +613,13 @@ defineExpose({ resetAndReload })
 
 .tracking-btn:hover {
   text-decoration-color: currentColor;
+}
+
+.create-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1000;
 }
 
 .parcel-data-table :deep(thead th) {

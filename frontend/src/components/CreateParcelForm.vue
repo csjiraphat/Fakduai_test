@@ -11,7 +11,12 @@ import {
 } from '@/data/thaiAddress'
 import type { ParcelCreate, ValidationFieldError } from '@/types/parcel'
 
+const props = defineProps<{
+  modelValue: boolean
+}>()
+
 const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
   created: []
 }>()
 
@@ -157,6 +162,7 @@ async function onSubmit(): Promise<void> {
     })
     notify.success(`Parcel created (${created.tracking_number})`)
     resetForm()
+    emit('update:modelValue', false)
     emit('created')
   } catch (err: unknown) {
     if (err instanceof ApiError) {
@@ -181,34 +187,52 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <v-card rounded="lg" elevation="1" border class="create-parcel-card">
-    <div class="d-flex align-center justify-space-between px-6 pt-5 pb-4 ga-4">
-      <div class="d-flex align-center ga-3">
-        <v-avatar color="primary" variant="tonal" rounded="lg" size="42">
-          <v-icon icon="mdi-package-variant-plus" />
-        </v-avatar>
-        <div>
-          <div class="text-h6 font-weight-bold lh-tight">Create Parcel</div>
-          <div class="text-body-2 text-medium-emphasis">
-            Register a new shipment with receiver contact &amp; Thai delivery address
+  <v-dialog
+    :model-value="props.modelValue"
+    max-width="960"
+    scrollable
+    :persistent="submitting"
+    @update:model-value="
+      (v) => !v && !submitting && emit('update:modelValue', false)
+    "
+  >
+    <v-card rounded="lg" elevation="2" class="create-parcel-card overflow-hidden">
+      <div class="d-flex align-center justify-space-between px-5 pt-4 pb-3 ga-3 bg-grey-lighten-5">
+        <div class="d-flex align-center ga-3">
+          <v-avatar color="primary" variant="tonal" rounded="lg" size="40">
+            <v-icon icon="mdi-package-variant-plus" />
+          </v-avatar>
+          <div>
+            <div class="text-subtitle-1 font-weight-bold lh-tight">Create Parcel</div>
+            <div class="text-caption text-medium-emphasis">
+              Register a new shipment with receiver contact &amp; Thai delivery address
+            </div>
           </div>
+        </div>
+
+        <div class="d-flex align-center ga-2">
+          <v-chip
+            class="d-none d-sm-flex"
+            size="small"
+            color="primary"
+            variant="tonal"
+            prepend-icon="mdi-clock-outline"
+          >
+            Starts as PENDING
+          </v-chip>
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            :disabled="submitting"
+            @click="emit('update:modelValue', false)"
+          />
         </div>
       </div>
 
-      <v-chip
-        class="d-none d-sm-flex"
-        size="small"
-        color="primary"
-        variant="tonal"
-        prepend-icon="mdi-clock-outline"
-      >
-        Starts as PENDING
-      </v-chip>
-    </div>
+      <v-divider />
 
-    <v-divider />
-
-    <v-card-text class="px-6 pt-5 pb-5">
+      <v-card-text class="px-5 py-4">
       <v-form ref="formRef" @submit.prevent="onSubmit">
         <div class="section-title mb-3">Parcel &amp; Contact</div>
         <v-row>
@@ -299,7 +323,7 @@ async function onSubmit(): Promise<void> {
 
         <div class="section-title mt-5 mb-3">Delivery Address</div>
         <v-row>
-          <v-col cols="12" md="4">
+          <v-col cols="12" md="6">
             <label for="parcel-address-line" class="field-label d-block mb-1">
               House No. / Street / Soi
             </label>
@@ -320,7 +344,7 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
 
-          <v-col cols="12" sm="6" md="2">
+          <v-col cols="12" md="6">
             <label for="parcel-province" class="field-label d-block mb-1">
               Province (จังหวัด)
             </label>
@@ -343,7 +367,7 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
 
-          <v-col cols="12" sm="6" md="2">
+          <v-col cols="12" sm="4">
             <label for="parcel-district" class="field-label d-block mb-1">
               District (อำเภอ/เขต)
             </label>
@@ -367,7 +391,7 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
 
-          <v-col cols="12" sm="6" md="2">
+          <v-col cols="12" sm="4">
             <label for="parcel-subdistrict" class="field-label d-block mb-1">
               Subdistrict (ตำบล/แขวง)
             </label>
@@ -391,7 +415,7 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
 
-          <v-col cols="12" sm="6" md="2">
+          <v-col cols="12" sm="4">
             <label for="parcel-postal-code" class="field-label d-block mb-1">
               Postal Code
             </label>
@@ -444,7 +468,7 @@ async function onSubmit(): Promise<void> {
             Postal code fills automatically when selecting subdistrict.
           </span>
 
-          <div class="d-flex align-center ga-2 ml-auto">
+          <div class="d-flex flex-wrap align-center justify-end ga-2 ml-auto">
             <v-btn
               type="button"
               variant="text"
@@ -456,22 +480,33 @@ async function onSubmit(): Promise<void> {
               Reset
             </v-btn>
             <v-btn
+              type="button"
+              variant="outlined"
+              rounded="lg"
+              :disabled="submitting"
+              @click="emit('update:modelValue', false)"
+            >
+              Cancel
+            </v-btn>
+            <v-btn
               type="submit"
               color="primary"
               variant="flat"
               rounded="lg"
               prepend-icon="mdi-plus"
-              class="px-5"
+              class="px-3 px-sm-5"
               :loading="submitting"
               :disabled="submitting"
             >
-              Create Parcel
+              <span class="d-none d-sm-inline">Create Parcel</span>
+              <span class="d-inline d-sm-none">Create</span>
             </v-btn>
           </div>
         </div>
       </v-form>
     </v-card-text>
   </v-card>
+  </v-dialog>
 </template>
 
 <style scoped>
