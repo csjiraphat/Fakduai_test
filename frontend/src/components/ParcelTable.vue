@@ -122,20 +122,43 @@ defineExpose({ resetAndReload })
 </script>
 
 <template>
-  <v-card>
-    <v-card-title class="d-flex flex-wrap align-center justify-space-between ga-3">
-      <span>Parcels</span>
+  <v-card rounded="lg" elevation="1" border class="parcel-table-card">
+    <div
+      class="d-flex flex-wrap align-center justify-space-between ga-4 px-6 pt-5 pb-4"
+    >
+      <div class="d-flex align-center ga-3">
+        <v-avatar color="primary" variant="tonal" rounded="lg" size="42">
+          <v-icon icon="mdi-format-list-bulleted-square" />
+        </v-avatar>
+        <div>
+          <div class="d-flex align-center ga-2">
+            <span class="text-h6 font-weight-bold lh-tight">Parcels</span>
+            <v-chip size="x-small" color="primary" variant="tonal" label>
+              {{ total }} total
+            </v-chip>
+          </div>
+          <div class="text-body-2 text-medium-emphasis">
+            Track shipment progress, edit details, or update delivery status
+          </div>
+        </div>
+      </div>
+
       <v-select
         v-model="statusFilter"
         :items="statusOptions"
         label="Filter by status"
+        prepend-inner-icon="mdi-filter-variant"
         density="compact"
         variant="outlined"
+        rounded="lg"
+        bg-color="grey-lighten-5"
         hide-details
-        style="max-width: 220px"
+        style="min-width: 210px; max-width: 230px"
         @update:model-value="onStatusFilterChange"
       />
-    </v-card-title>
+    </div>
+
+    <v-divider />
 
     <v-data-table-server
       v-model:page="page"
@@ -144,7 +167,8 @@ defineExpose({ resetAndReload })
       :items="items"
       :items-length="total"
       :loading="loading"
-      :items-per-page-options="[10, 20, 50, 100]"
+      hover
+      class="parcel-data-table"
       @update:options="loadParcels"
     >
       <template #item.row_number="{ index }">
@@ -153,17 +177,28 @@ defineExpose({ resetAndReload })
         </span>
       </template>
 
+      <template #item.tracking_number="{ item }">
+        <span class="tracking-code font-weight-bold text-primary">
+          {{ item.tracking_number }}
+        </span>
+      </template>
+
       <template #item.receiver_name="{ item }">
-        <div>{{ item.receiver_name }}</div>
-        <div class="text-caption text-medium-emphasis">
+        <div class="font-weight-medium">{{ item.receiver_name }}</div>
+        <div class="text-caption text-medium-emphasis d-flex align-center ga-1">
+          <v-icon icon="mdi-phone-outline" size="12" />
           {{ item.receiver_phone }}
         </div>
       </template>
 
       <template #item.destination="{ item }">
         <div>{{ item.destination }}</div>
-        <div v-if="item.notes" class="text-caption text-medium-emphasis">
-          Note: {{ item.notes }}
+        <div
+          v-if="item.notes"
+          class="text-caption text-medium-emphasis d-flex align-center ga-1 mt-1"
+        >
+          <v-icon icon="mdi-note-text-outline" size="13" />
+          <span>{{ item.notes }}</span>
         </div>
       </template>
 
@@ -234,7 +269,17 @@ defineExpose({ resetAndReload })
       </template>
 
       <template #no-data>
-        <div class="py-6 text-medium-emphasis">No parcels</div>
+        <div class="py-10 text-center text-medium-emphasis">
+          <v-icon
+            icon="mdi-package-variant-closed-remove"
+            size="36"
+            class="mb-2 opacity-60"
+          />
+          <div class="text-body-1 font-weight-medium">No parcels</div>
+          <div class="text-caption">
+            Try changing the status filter or create a new parcel above.
+          </div>
+        </div>
       </template>
 
       <template #bottom>
@@ -315,3 +360,25 @@ defineExpose({ resetAndReload })
     </v-dialog>
   </v-card>
 </template>
+
+<style scoped>
+.lh-tight {
+  line-height: 1.25;
+}
+
+.tracking-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+
+.parcel-data-table :deep(thead th) {
+  background-color: rgb(var(--v-theme-grey-lighten-5), 1);
+  background: #fafafa;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(var(--v-theme-on-surface), 0.72) !important;
+  white-space: nowrap;
+}
+</style>
