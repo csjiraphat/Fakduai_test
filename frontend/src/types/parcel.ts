@@ -52,6 +52,8 @@ export interface ParcelCreate {
   notes?: string | null
 }
 
+export type ParcelUpdate = ParcelCreate
+
 export interface ValidationFieldError {
   field: string
   message: string

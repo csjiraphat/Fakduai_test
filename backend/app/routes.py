@@ -5,7 +5,14 @@ from app import service
 from app.cache import Cache, get_cache
 from app.db import get_db
 from app.models import ParcelStatus
-from app.schemas import ErrorResponse, ParcelCreate, ParcelOut, ParcelPage, StatusUpdate
+from app.schemas import (
+    ErrorResponse,
+    ParcelCreate,
+    ParcelOut,
+    ParcelPage,
+    ParcelUpdate,
+    StatusUpdate,
+)
 
 router = APIRouter(prefix="/parcels", tags=["parcels"])
 
@@ -90,3 +97,51 @@ def update_parcel_status(
         parcel_id=parcel_id,
         target=payload.status,
     )
+
+
+@router.patch(
+    "/{parcel_id}",
+    status_code=200,
+    response_model=ParcelOut,
+    summary="Edit parcel details",
+    responses={
+        404: {"model": ErrorResponse, "description": "Parcel not found"},
+        409: {
+            "model": ErrorResponse,
+            "description": "Duplicate tracking number or parcel cannot be edited in current status",
+        },
+        422: {"model": ErrorResponse, "description": "Validation error"},
+    },
+)
+def update_parcel(
+    parcel_id: int,
+    payload: ParcelUpdate,
+    db: Session = Depends(get_db),
+    cache: Cache = Depends(get_cache),
+) -> ParcelOut:
+    """Edit parcel contact, address, or notes while PENDING or PACKED."""
+    return service.update_parcel(
+        db=db,
+        cache=cache,
+        parcel_id=parcel_id,
+        payload=payload,
+    )
+
+
+@router.delete(
+    "/{parcel_id}",
+    status_code=204,
+    summary="Delete parcel",
+    responses={
+        404: {"model": ErrorResponse, "description": "Parcel not found"},
+        409: {"model": ErrorResponse, "description": "Parcel cannot be deleted in current status"},
+        422: {"model": ErrorResponse, "description": "Invalid parcel ID"},
+    },
+)
+def delete_parcel(
+    parcel_id: int,
+    db: Session = Depends(get_db),
+    cache: Cache = Depends(get_cache),
+) -> None:
+    """Delete a parcel while PENDING or CANCELLED."""
+    service.delete_parcel(db=db, cache=cache, parcel_id=parcel_id)

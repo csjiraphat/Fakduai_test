@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ApiError, listParcels } from '@/api/parcels'
+import { ApiError, deleteParcel, listParcels } from '@/api/parcels'
+import EditParcelDialog from '@/components/EditParcelDialog.vue'
 import StatusActions from '@/components/StatusActions.vue'
 import { useNotify } from '@/composables/useNotify'
 import {
@@ -18,6 +19,9 @@ const loading = ref(false)
 const page = ref(1)
 const pageSize = ref(10)
 const statusFilter = ref<ParcelStatus | null>(null)
+const editingParcel = ref<Parcel | null>(null)
+const deletingParcel = ref<Parcel | null>(null)
+const deleting = ref(false)
 
 const statusOptions: Array<{ title: string; value: ParcelStatus | null }> = [
   { title: 'All', value: null },
@@ -74,6 +78,38 @@ function resetAndReload(): void {
   void loadParcels()
 }
 
+function canEdit(parcel: Parcel): boolean {
+  return parcel.status === 'PENDING' || parcel.status === 'PACKED'
+}
+
+function canDelete(parcel: Parcel): boolean {
+  return parcel.status === 'PENDING' || parcel.status === 'CANCELLED'
+}
+
+async function confirmDelete(): Promise<void> {
+  if (!deletingParcel.value || deleting.value) {
+    return
+  }
+  const target = deletingParcel.value
+  deleting.value = true
+  try {
+    await deleteParcel(target.id)
+    notify.success(`Parcel deleted (${target.tracking_number})`)
+    deletingParcel.value = null
+    await loadParcels()
+  } catch (err: unknown) {
+    const message =
+      err instanceof ApiError ? err.message : 'Network error, please try again'
+    notify.error(message)
+    deletingParcel.value = null
+    if (err instanceof ApiError && err.status === 409) {
+      await loadParcels()
+    }
+  } finally {
+    deleting.value = false
+  }
+}
+
 defineExpose({ resetAndReload })
 </script>
 
@@ -128,16 +164,76 @@ defineExpose({ resetAndReload })
       </template>
 
       <template #item.actions="{ item }">
-        <StatusActions
-          :parcel="item"
-          @changed="loadParcels"
-          @failed="handleStatusFailed"
-        />
+        <div class="d-flex align-center flex-wrap ga-1">
+          <StatusActions
+            :parcel="item"
+            @changed="loadParcels"
+            @failed="handleStatusFailed"
+          />
+          <v-btn
+            v-if="canEdit(item)"
+            icon="mdi-pencil-outline"
+            size="x-small"
+            variant="text"
+            color="primary"
+            title="Edit parcel"
+            @click="editingParcel = item"
+          />
+          <v-btn
+            v-if="canDelete(item)"
+            icon="mdi-delete-outline"
+            size="x-small"
+            variant="text"
+            color="error"
+            title="Delete parcel"
+            @click="deletingParcel = item"
+          />
+        </div>
       </template>
 
       <template #no-data>
         <div class="py-6 text-medium-emphasis">No parcels</div>
       </template>
     </v-data-table-server>
+
+    <EditParcelDialog
+      :parcel="editingParcel"
+      @close="editingParcel = null"
+      @saved="loadParcels"
+    />
+
+    <v-dialog
+      :model-value="deletingParcel !== null"
+      max-width="420"
+      :persistent="deleting"
+      @update:model-value="(v) => !v && !deleting && (deletingParcel = null)"
+    >
+      <v-card v-if="deletingParcel">
+        <v-card-title class="text-error">Confirm Delete</v-card-title>
+        <v-card-text>
+          Delete parcel <strong>{{ deletingParcel.tracking_number }}</strong>?
+          This action cannot be undone.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn
+            variant="text"
+            :disabled="deleting"
+            @click="deletingParcel = null"
+          >
+            Cancel
+          </v-btn>
+          <v-btn
+            color="error"
+            variant="flat"
+            :loading="deleting"
+            :disabled="deleting"
+            @click="confirmDelete"
+          >
+            Delete
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-card>
 </template>

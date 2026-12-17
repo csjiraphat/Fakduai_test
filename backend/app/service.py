@@ -7,10 +7,18 @@ from app.config import settings
 from app.errors import (
     DuplicateTrackingNumber,
     InvalidStatusTransition,
+    ParcelActionNotAllowed,
     ParcelNotFound,
 )
 from app.models import Parcel, ParcelStatus
-from app.schemas import ParcelCreate, ParcelOut, ParcelPage
+from app.schemas import ParcelCreate, ParcelOut, ParcelPage, ParcelUpdate
+
+EDITABLE_STATUSES: frozenset[ParcelStatus] = frozenset(
+    {ParcelStatus.PENDING, ParcelStatus.PACKED}
+)
+DELETABLE_STATUSES: frozenset[ParcelStatus] = frozenset(
+    {ParcelStatus.PENDING, ParcelStatus.CANCELLED}
+)
 
 ALLOWED_TRANSITIONS: dict[ParcelStatus, frozenset[ParcelStatus]] = {
     ParcelStatus.PENDING: frozenset({ParcelStatus.PACKED, ParcelStatus.CANCELLED}),
@@ -177,3 +185,74 @@ def update_status(
     cache.delete(cache_key(parcel_id))
     db.refresh(parcel)
     return to_out(parcel)
+
+
+def update_parcel(
+    db: Session,
+    cache: Cache,
+    parcel_id: int,
+    payload: ParcelUpdate,
+) -> ParcelOut:
+    """Update editable parcel details when in PENDING or PACKED status."""
+    parcel = db.scalars(
+        select(Parcel).where(Parcel.id == parcel_id).with_for_update()
+    ).one_or_none()
+    if parcel is None:
+        raise ParcelNotFound(parcel_id)
+
+    current = ParcelStatus(parcel.status)
+    if current not in EDITABLE_STATUSES:
+        raise ParcelActionNotAllowed(
+            action="edit",
+            current_status=current.value,
+            allowed_statuses=sorted((s.value for s in EDITABLE_STATUSES), key=_STATUS_ORDER.__getitem__),
+        )
+
+    parcel.tracking_number = payload.tracking_number
+    parcel.sender_name = payload.sender_name
+    parcel.receiver_name = payload.receiver_name
+    parcel.receiver_phone = payload.receiver_phone
+    parcel.address_line = payload.address_line
+    parcel.subdistrict = payload.subdistrict
+    parcel.district = payload.district
+    parcel.province = payload.province
+    parcel.postal_code = payload.postal_code
+    parcel.destination = format_destination(
+        address_line=payload.address_line,
+        subdistrict=payload.subdistrict,
+        district=payload.district,
+        province=payload.province,
+        postal_code=payload.postal_code,
+    )
+    parcel.notes = payload.notes
+
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise DuplicateTrackingNumber(payload.tracking_number) from exc
+
+    cache.delete(cache_key(parcel_id))
+    db.refresh(parcel)
+    return to_out(parcel)
+
+
+def delete_parcel(db: Session, cache: Cache, parcel_id: int) -> None:
+    """Delete a parcel when in PENDING or CANCELLED status."""
+    parcel = db.scalars(
+        select(Parcel).where(Parcel.id == parcel_id).with_for_update()
+    ).one_or_none()
+    if parcel is None:
+        raise ParcelNotFound(parcel_id)
+
+    current = ParcelStatus(parcel.status)
+    if current not in DELETABLE_STATUSES:
+        raise ParcelActionNotAllowed(
+            action="delete",
+            current_status=current.value,
+            allowed_statuses=sorted((s.value for s in DELETABLE_STATUSES), key=_STATUS_ORDER.__getitem__),
+        )
+
+    db.delete(parcel)
+    db.commit()
+    cache.delete(cache_key(parcel_id))

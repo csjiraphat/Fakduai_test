@@ -84,6 +84,8 @@ Vite dev proxy) strip `/api` and forward to `backend:8000`, so there is no CORS.
 | POST   | `/parcels`              | 201     | 409, 422      |
 | GET    | `/parcels`              | 200     | 422           |
 | GET    | `/parcels/{id}`         | 200     | 404, 422      |
+| PATCH  | `/parcels/{id}`         | 200     | 404, 409, 422 |
+| DELETE | `/parcels/{id}`         | 204     | 404, 409, 422 |
 | PATCH  | `/parcels/{id}/status`  | 200     | 404, 409, 422 |
 | GET    | `/health`               | 200     | (compose healthcheck only) |
 
@@ -125,5 +127,6 @@ Statuses: `PENDING`, `PACKED`, `SHIPPED`, `DELIVERED`, `CANCELLED`.
 | 404  | `NOT_FOUND`                   | unknown route                                |
 | 409  | `DUPLICATE_TRACKING_NUMBER`   | unique constraint on `tracking_number` hit   |
 | 409  | `INVALID_STATUS_TRANSITION`   | transition not allowed (incl. same status)   |
+| 409  | `PARCEL_ACTION_NOT_ALLOWED`   | edit/delete not allowed in current status    |
 | 422  | `VALIDATION_ERROR`            | body/query/path invalid; `details` = `[{field, message}]` |
 | 500  | `INTERNAL_ERROR`              | unexpected; generic message, no stack trace  |
