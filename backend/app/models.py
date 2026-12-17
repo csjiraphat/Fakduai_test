@@ -42,7 +42,14 @@ class Parcel(Base):
     tracking_number: Mapped[str] = mapped_column(String(50), nullable=False)
     sender_name: Mapped[str] = mapped_column(String(100), nullable=False)
     receiver_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    destination: Mapped[str] = mapped_column(String(255), nullable=False)
+    receiver_phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    address_line: Mapped[str] = mapped_column(String(200), nullable=False)
+    subdistrict: Mapped[str] = mapped_column(String(100), nullable=False)
+    district: Mapped[str] = mapped_column(String(100), nullable=False)
+    province: Mapped[str] = mapped_column(String(100), nullable=False)
+    postal_code: Mapped[str] = mapped_column(String(10), nullable=False)
+    destination: Mapped[str] = mapped_column(String(500), nullable=False)
+    notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
     status: Mapped[ParcelStatus] = mapped_column(
         String(20),
         nullable=False,

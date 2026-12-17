@@ -9,6 +9,18 @@ NonBlankStr = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1),
 ]
+PhoneStr = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, pattern=r"^0[0-9]{8,9}$"),
+]
+PostalCodeStr = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{5}$"),
+]
+OptionalNoteStr = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=500),
+]
 
 
 class ParcelCreate(BaseModel):
@@ -21,7 +33,13 @@ class ParcelCreate(BaseModel):
                 "tracking_number": "TH001",
                 "sender_name": "Alice",
                 "receiver_name": "Bob",
-                "destination": "Bangkok",
+                "receiver_phone": "0812345678",
+                "address_line": "99/1 ถ.พระราม 4",
+                "subdistrict": "คลองเตย",
+                "district": "คลองเตย",
+                "province": "กรุงเทพมหานคร",
+                "postal_code": "10110",
+                "notes": "ฝากไว้ที่นิติบุคคล",
             }
         },
     )
@@ -29,7 +47,20 @@ class ParcelCreate(BaseModel):
     tracking_number: NonBlankStr = Field(max_length=50)
     sender_name: NonBlankStr = Field(max_length=100)
     receiver_name: NonBlankStr = Field(max_length=100)
-    destination: NonBlankStr = Field(max_length=255)
+    receiver_phone: PhoneStr
+    address_line: NonBlankStr = Field(max_length=200)
+    subdistrict: NonBlankStr = Field(max_length=100)
+    district: NonBlankStr = Field(max_length=100)
+    province: NonBlankStr = Field(max_length=100)
+    postal_code: PostalCodeStr
+    notes: OptionalNoteStr | None = None
+
+    @field_validator("notes", mode="before")
+    @classmethod
+    def blank_note_to_none(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 class StatusUpdate(BaseModel):
@@ -52,7 +83,14 @@ class ParcelOut(BaseModel):
     tracking_number: str
     sender_name: str
     receiver_name: str
+    receiver_phone: str
+    address_line: str
+    subdistrict: str
+    district: str
+    province: str
+    postal_code: str
     destination: str
+    notes: str | None
     status: ParcelStatus
     allowed_transitions: list[ParcelStatus]
     created_at: datetime
