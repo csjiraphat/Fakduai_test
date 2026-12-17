@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { useDisplay } from 'vuetify'
 import type { VForm } from 'vuetify/components'
 import { ApiError, createParcel } from '@/api/parcels'
 import { useNotify } from '@/composables/useNotify'
@@ -20,6 +21,8 @@ const emit = defineEmits<{
   created: []
 }>()
 
+const { xs } = useDisplay()
+const fieldDensity = computed(() => (xs.value ? 'compact' : 'comfortable'))
 const notify = useNotify()
 const formRef = ref<InstanceType<typeof VForm> | null>(null)
 const submitting = ref(false)
@@ -196,7 +199,12 @@ async function onSubmit(): Promise<void> {
       (v) => !v && !submitting && emit('update:modelValue', false)
     "
   >
-    <v-card rounded="lg" elevation="2" class="create-parcel-card overflow-hidden">
+    <v-card
+      rounded="lg"
+      elevation="2"
+      max-height="82vh"
+      class="create-parcel-card overflow-hidden"
+    >
       <div class="d-flex align-center justify-space-between px-5 pt-4 pb-3 ga-3 bg-grey-lighten-5">
         <div class="d-flex align-center ga-3">
           <v-avatar color="primary" variant="tonal" rounded="lg" size="40">
@@ -246,7 +254,7 @@ async function onSubmit(): Promise<void> {
               placeholder="e.g. TH123456789"
               prepend-inner-icon="mdi-barcode-scan"
               variant="outlined"
-              density="comfortable"
+              :density="fieldDensity"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
@@ -267,7 +275,7 @@ async function onSubmit(): Promise<void> {
               placeholder="e.g. สมชาย ใจดี"
               prepend-inner-icon="mdi-account-arrow-up-outline"
               variant="outlined"
-              density="comfortable"
+              :density="fieldDensity"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
@@ -288,7 +296,7 @@ async function onSubmit(): Promise<void> {
               placeholder="e.g. สมหญิง รักดี"
               prepend-inner-icon="mdi-account-arrow-down-outline"
               variant="outlined"
-              density="comfortable"
+              :density="fieldDensity"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
@@ -309,7 +317,7 @@ async function onSubmit(): Promise<void> {
               placeholder="e.g. 0812345678"
               prepend-inner-icon="mdi-phone-outline"
               variant="outlined"
-              density="comfortable"
+              :density="fieldDensity"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
@@ -333,7 +341,7 @@ async function onSubmit(): Promise<void> {
               placeholder="e.g. 99/1 ซ.สุขุมวิท 10 ถ.สุขุมวิท"
               prepend-inner-icon="mdi-home-outline"
               variant="outlined"
-              density="comfortable"
+              :density="fieldDensity"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
@@ -355,7 +363,7 @@ async function onSubmit(): Promise<void> {
               placeholder="เลือกจังหวัด"
               prepend-inner-icon="mdi-map-outline"
               variant="outlined"
-              density="comfortable"
+              :density="fieldDensity"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
@@ -379,7 +387,7 @@ async function onSubmit(): Promise<void> {
               placeholder="เลือกอำเภอ"
               prepend-inner-icon="mdi-city-variant-outline"
               variant="outlined"
-              density="comfortable"
+              :density="fieldDensity"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
@@ -403,7 +411,7 @@ async function onSubmit(): Promise<void> {
               placeholder="เลือกตำบล"
               prepend-inner-icon="mdi-map-marker-outline"
               variant="outlined"
-              density="comfortable"
+              :density="fieldDensity"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
@@ -425,7 +433,7 @@ async function onSubmit(): Promise<void> {
               placeholder="Auto-filled"
               prepend-inner-icon="mdi-mailbox-outline"
               variant="outlined"
-              density="comfortable"
+              :density="fieldDensity"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
@@ -448,7 +456,7 @@ async function onSubmit(): Promise<void> {
               placeholder="e.g. โทรก่อนส่ง / ฝากไว้ที่ป้อมยาม / ระวังแตก"
               prepend-inner-icon="mdi-note-text-outline"
               variant="outlined"
-              density="comfortable"
+              :density="fieldDensity"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
@@ -460,51 +468,51 @@ async function onSubmit(): Promise<void> {
           </v-col>
         </v-row>
 
-        <div
-          class="d-flex flex-wrap align-center justify-space-between ga-3 mt-5 pt-4 border-t"
-        >
-          <span class="text-caption text-medium-emphasis d-flex align-center ga-1">
-            <v-icon icon="mdi-information-outline" size="16" />
-            Postal code fills automatically when selecting subdistrict.
-          </span>
-
-          <div class="d-flex flex-wrap align-center justify-end ga-2 ml-auto">
-            <v-btn
-              type="button"
-              variant="text"
-              color="secondary"
-              rounded="lg"
-              :disabled="submitting"
-              @click="resetForm"
-            >
-              Reset
-            </v-btn>
-            <v-btn
-              type="button"
-              variant="outlined"
-              rounded="lg"
-              :disabled="submitting"
-              @click="emit('update:modelValue', false)"
-            >
-              Cancel
-            </v-btn>
-            <v-btn
-              type="submit"
-              color="primary"
-              variant="flat"
-              rounded="lg"
-              prepend-icon="mdi-plus"
-              class="px-3 px-sm-5"
-              :loading="submitting"
-              :disabled="submitting"
-            >
-              <span class="d-none d-sm-inline">Create Parcel</span>
-              <span class="d-inline d-sm-none">Create</span>
-            </v-btn>
-          </div>
+        <div class="d-flex align-center ga-1 mt-4 text-caption text-medium-emphasis">
+          <v-icon icon="mdi-information-outline" size="16" />
+          <span>Postal code fills automatically when selecting subdistrict.</span>
         </div>
       </v-form>
     </v-card-text>
+
+    <v-divider />
+
+    <v-card-actions class="px-5 py-3 bg-grey-lighten-5 flex-wrap ga-2">
+      <v-btn
+        type="button"
+        variant="text"
+        color="secondary"
+        rounded="lg"
+        :disabled="submitting"
+        @click="resetForm"
+      >
+        Reset
+      </v-btn>
+      <v-spacer />
+      <v-btn
+        type="button"
+        variant="outlined"
+        rounded="lg"
+        :disabled="submitting"
+        @click="emit('update:modelValue', false)"
+      >
+        Cancel
+      </v-btn>
+      <v-btn
+        type="button"
+        color="primary"
+        variant="flat"
+        rounded="lg"
+        prepend-icon="mdi-plus"
+        class="px-4 px-sm-5"
+        :loading="submitting"
+        :disabled="submitting"
+        @click="onSubmit"
+      >
+        <span class="d-none d-sm-inline">Create Parcel</span>
+        <span class="d-inline d-sm-none">Create</span>
+      </v-btn>
+    </v-card-actions>
   </v-card>
   </v-dialog>
 </template>
