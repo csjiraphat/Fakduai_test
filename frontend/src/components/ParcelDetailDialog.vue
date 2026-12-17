@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ApiError, getParcel } from '@/api/parcels'
+import StatusActions from '@/components/StatusActions.vue'
 import { useNotify } from '@/composables/useNotify'
 import { statusColor, type Parcel, type ParcelStatus } from '@/types/parcel'
 
@@ -11,6 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   edit: [parcel: Parcel]
+  updated: []
 }>()
 
 const FLOW_STEPS: readonly ParcelStatus[] = [
@@ -50,6 +52,32 @@ function formatDate(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString()
 }
 
+async function reloadDetail(id: number): Promise<void> {
+  loading.value = true
+  try {
+    parcel.value = await getParcel(id)
+  } catch (err: unknown) {
+    const message =
+      err instanceof ApiError ? err.message : 'Network error, please try again'
+    notify.error(message)
+    emit('close')
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleStatusChanged(updated: Parcel): void {
+  parcel.value = updated
+  emit('updated')
+}
+
+function handleStatusFailed(err: unknown): void {
+  if (err instanceof ApiError && err.status === 409 && props.parcelId !== null) {
+    void reloadDetail(props.parcelId)
+    emit('updated')
+  }
+}
+
 watch(
   () => props.parcelId,
   async (id) => {
@@ -57,18 +85,8 @@ watch(
       parcel.value = null
       return
     }
-    loading.value = true
     parcel.value = null
-    try {
-      parcel.value = await getParcel(id)
-    } catch (err: unknown) {
-      const message =
-        err instanceof ApiError ? err.message : 'Network error, please try again'
-      notify.error(message)
-      emit('close')
-    } finally {
-      loading.value = false
-    }
+    await reloadDetail(id)
   },
 )
 </script>
@@ -262,10 +280,16 @@ watch(
 
         <v-divider />
 
-        <v-card-actions class="px-6 py-3 bg-grey-lighten-5">
+        <v-card-actions class="px-6 py-3 bg-grey-lighten-5 flex-wrap ga-2">
+          <StatusActions
+            v-if="parcel.allowed_transitions.length > 0"
+            :parcel="parcel"
+            @changed="handleStatusChanged"
+            @failed="handleStatusFailed"
+          />
           <v-btn
             v-if="canEdit"
-            variant="flat"
+            variant="tonal"
             color="primary"
             rounded="lg"
             prepend-icon="mdi-pencil-outline"

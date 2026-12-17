@@ -13,6 +13,13 @@ const emit = defineEmits<{
   failed: [error: unknown]
 }>()
 
+const FLOW_STEPS: readonly ParcelStatus[] = [
+  'PENDING',
+  'PACKED',
+  'SHIPPED',
+  'DELIVERED',
+]
+
 const STATUS_ACTION_META: Record<
   ParcelStatus,
   { label: string; icon: string }
@@ -38,6 +45,10 @@ const dialogOpen = computed({
 })
 
 const isCancelling = computed(() => confirmTarget.value === 'CANCELLED')
+const currentStepIndex = computed(() => FLOW_STEPS.indexOf(props.parcel.status))
+const targetStepIndex = computed(() =>
+  confirmTarget.value ? FLOW_STEPS.indexOf(confirmTarget.value) : -1,
+)
 
 function openConfirm(targetStatus: ParcelStatus): void {
   if (pendingStatus.value !== null) {
@@ -95,47 +106,154 @@ async function confirmTransition(): Promise<void> {
 
     <v-dialog
       v-model="dialogOpen"
-      max-width="440"
+      max-width="540"
       :persistent="pendingStatus !== null"
     >
-      <v-card v-if="confirmTarget !== null">
-        <v-card-title :class="isCancelling ? 'text-error' : undefined">
-          {{ isCancelling ? 'Confirm Cancellation' : 'Confirm Status Change' }}
-        </v-card-title>
-        <v-card-text>
-          <p class="mb-2">
-            Parcel <strong>{{ parcel.tracking_number }}</strong>:
-            change status from
-            <v-chip :color="statusColor[parcel.status]" size="x-small" label class="mx-1">
-              {{ parcel.status }}
-            </v-chip>
-            to
-            <v-chip :color="statusColor[confirmTarget]" size="x-small" label class="mx-1">
-              {{ confirmTarget }}
-            </v-chip>
-            ?
-          </p>
-          <p v-if="isCancelling" class="text-body-2 text-error mb-0">
-            Cancelling a parcel is final and cannot be undone.
-          </p>
+      <v-card
+        v-if="confirmTarget !== null"
+        rounded="lg"
+        class="status-update-card overflow-hidden"
+        :style="{
+          borderTop: `4px solid rgb(var(--v-theme-${
+            isCancelling ? 'error' : statusColor[confirmTarget]
+          }))`,
+        }"
+      >
+        <div
+          class="d-flex align-center justify-space-between px-6 pt-5 pb-4 ga-3 bg-grey-lighten-5"
+        >
+          <div class="d-flex align-center ga-3">
+            <v-avatar
+              :color="isCancelling ? 'error' : statusColor[confirmTarget]"
+              variant="flat"
+              rounded="lg"
+              size="42"
+            >
+              <v-icon :icon="STATUS_ACTION_META[confirmTarget].icon" />
+            </v-avatar>
+            <div>
+              <div class="text-h6 font-weight-bold lh-tight">
+                {{
+                  isCancelling
+                    ? 'Cancel Parcel'
+                    : `Update Status to ${confirmTarget}`
+                }}
+              </div>
+              <div class="text-caption text-medium-emphasis">
+                <span class="tracking-code font-weight-bold text-primary">
+                  {{ parcel.tracking_number }}
+                </span>
+                · {{ parcel.receiver_name }}
+              </div>
+            </div>
+          </div>
+
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            :disabled="pendingStatus !== null"
+            @click="closeConfirm"
+          />
+        </div>
+
+        <v-divider />
+
+        <div class="px-6 py-3 bg-grey-lighten-5 border-b">
+          <div
+            v-if="isCancelling"
+            class="d-flex align-center ga-2 text-error text-body-2 font-weight-medium"
+          >
+            <v-icon icon="mdi-alert-circle-outline" size="18" />
+            <span>Cancelling a parcel is final and cannot be undone.</span>
+          </div>
+          <div v-else class="d-flex align-center justify-space-between ga-1">
+            <template v-for="(step, idx) in FLOW_STEPS" :key="step">
+              <div class="d-flex align-center ga-1">
+                <v-icon
+                  :icon="
+                    idx === targetStepIndex
+                      ? 'mdi-arrow-right-circle'
+                      : idx <= currentStepIndex
+                        ? 'mdi-check-circle'
+                        : 'mdi-circle-outline'
+                  "
+                  :color="
+                    idx === targetStepIndex
+                      ? statusColor[confirmTarget]
+                      : idx <= currentStepIndex
+                        ? statusColor[parcel.status]
+                        : 'grey'
+                  "
+                  size="18"
+                />
+                <span
+                  class="text-caption font-weight-bold"
+                  :class="
+                    idx <= targetStepIndex
+                      ? 'text-high-emphasis'
+                      : 'text-medium-emphasis'
+                  "
+                >
+                  {{ step }}
+                </span>
+              </div>
+              <v-divider
+                v-if="idx < FLOW_STEPS.length - 1"
+                class="flex-grow-1 mx-1"
+                :color="idx < targetStepIndex ? statusColor[confirmTarget] : undefined"
+              />
+            </template>
+          </div>
+        </div>
+
+        <v-card-text class="px-6 py-5">
+          <div class="d-flex align-center justify-space-between ga-3">
+            <v-sheet border rounded="lg" class="pa-3 bg-grey-lighten-5 flex-grow-1">
+              <div class="step-label mb-1">Current Status</div>
+              <v-chip :color="statusColor[parcel.status]" size="small" label>
+                {{ parcel.status }}
+              </v-chip>
+            </v-sheet>
+
+            <v-icon icon="mdi-arrow-right" color="medium-emphasis" />
+
+            <v-sheet border rounded="lg" class="pa-3 bg-grey-lighten-5 flex-grow-1">
+              <div class="step-label mb-1">New Status</div>
+              <v-chip
+                :color="isCancelling ? 'error' : statusColor[confirmTarget]"
+                size="small"
+                variant="flat"
+                label
+              >
+                {{ confirmTarget }}
+              </v-chip>
+            </v-sheet>
+          </div>
         </v-card-text>
-        <v-card-actions>
+
+        <v-divider />
+
+        <v-card-actions class="px-6 py-3 bg-grey-lighten-5">
           <v-spacer />
           <v-btn
             variant="text"
+            rounded="lg"
             :disabled="pendingStatus !== null"
             @click="closeConfirm"
           >
-            Cancel
+            Back
           </v-btn>
           <v-btn
             :color="isCancelling ? 'error' : statusColor[confirmTarget]"
             variant="flat"
+            rounded="lg"
+            :prepend-icon="STATUS_ACTION_META[confirmTarget].icon"
             :loading="pendingStatus !== null"
             :disabled="pendingStatus !== null"
             @click="confirmTransition"
           >
-            Confirm
+            Confirm {{ STATUS_ACTION_META[confirmTarget].label }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -158,3 +276,22 @@ async function confirmTransition(): Promise<void> {
     Closed
   </span>
 </template>
+
+<style scoped>
+.lh-tight {
+  line-height: 1.25;
+}
+
+.tracking-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+
+.step-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(var(--v-theme-on-surface), 0.62);
+}
+</style>
