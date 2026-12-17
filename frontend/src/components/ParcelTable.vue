@@ -35,7 +35,8 @@ const headers = [
   { title: 'Destination', key: 'destination', sortable: false },
   { title: 'Status', key: 'status', sortable: false },
   { title: 'Updated', key: 'updated_at', sortable: false },
-  { title: 'Actions', key: 'actions', sortable: false },
+  { title: 'Update Status', key: 'status_actions', sortable: false },
+  { title: 'Manage', key: 'manage', sortable: false, align: 'end' as const },
 ]
 
 function formatDate(iso: string): string {
@@ -163,31 +164,59 @@ defineExpose({ resetAndReload })
         {{ formatDate(item.updated_at) }}
       </template>
 
-      <template #item.actions="{ item }">
-        <div class="d-flex align-center flex-wrap ga-1">
-          <StatusActions
-            :parcel="item"
-            @changed="loadParcels"
-            @failed="handleStatusFailed"
-          />
-          <v-btn
-            v-if="canEdit(item)"
-            icon="mdi-pencil-outline"
-            size="x-small"
-            variant="text"
-            color="primary"
-            title="Edit parcel"
-            @click="editingParcel = item"
-          />
-          <v-btn
-            v-if="canDelete(item)"
-            icon="mdi-delete-outline"
-            size="x-small"
-            variant="text"
-            color="error"
-            title="Delete parcel"
-            @click="deletingParcel = item"
-          />
+      <template #item.status_actions="{ item }">
+        <StatusActions
+          :parcel="item"
+          @changed="loadParcels"
+          @failed="handleStatusFailed"
+        />
+      </template>
+
+      <template #item.manage="{ item }">
+        <div class="d-inline-flex align-center ga-1 flex-nowrap">
+          <v-tooltip
+            :text="
+              canEdit(item)
+                ? 'Edit parcel'
+                : `Cannot edit in ${item.status} status`
+            "
+            location="top"
+          >
+            <template #activator="{ props: tipProps }">
+              <span v-bind="tipProps" class="d-inline-block">
+                <v-btn
+                  icon="mdi-pencil-outline"
+                  size="small"
+                  variant="text"
+                  color="primary"
+                  :disabled="!canEdit(item)"
+                  @click="editingParcel = item"
+                />
+              </span>
+            </template>
+          </v-tooltip>
+
+          <v-tooltip
+            :text="
+              canDelete(item)
+                ? 'Delete parcel'
+                : `Cannot delete in ${item.status} status`
+            "
+            location="top"
+          >
+            <template #activator="{ props: tipProps }">
+              <span v-bind="tipProps" class="d-inline-block">
+                <v-btn
+                  icon="mdi-delete-outline"
+                  size="small"
+                  variant="text"
+                  color="error"
+                  :disabled="!canDelete(item)"
+                  @click="deletingParcel = item"
+                />
+              </span>
+            </template>
+          </v-tooltip>
         </div>
       </template>
 
