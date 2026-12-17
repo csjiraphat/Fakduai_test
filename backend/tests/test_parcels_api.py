@@ -1,0 +1,147 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.models import ParcelStatus
+
+
+def test_create_parcel_trims_fields_and_starts_pending(client: TestClient) -> None:
+    res = client.post(
+        "/parcels",
+        json={
+            "tracking_number": "  TH001  ",
+            "sender_name": "  Alice ",
+            "receiver_name": " Bob  ",
+            "destination": "  Bangkok ",
+        },
+    )
+    assert res.status_code == 201
+    body = res.json()
+    assert body["tracking_number"] == "TH001"
+    assert body["sender_name"] == "Alice"
+    assert body["receiver_name"] == "Bob"
+    assert body["destination"] == "Bangkok"
+    assert body["status"] == "PENDING"
+    assert body["allowed_transitions"] == ["PACKED", "CANCELLED"]
+
+
+def test_create_parcel_rejects_extra_status_field(client: TestClient) -> None:
+    res = client.post(
+        "/parcels",
+        json={
+            "tracking_number": "TH002",
+            "sender_name": "Alice",
+            "receiver_name": "Bob",
+            "destination": "Bangkok",
+            "status": "DELIVERED",
+        },
+    )
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["tracking_number", "sender_name", "receiver_name", "destination"],
+)
+@pytest.mark.parametrize("blank_value", ["", "   ", "\t\n"])
+def test_create_parcel_rejects_blank_fields(
+    client: TestClient, field: str, blank_value: str
+) -> None:
+    payload = {
+        "tracking_number": "TH003",
+        "sender_name": "Alice",
+        "receiver_name": "Bob",
+        "destination": "Bangkok",
+    }
+    payload[field] = blank_value
+
+    res = client.post("/parcels", json=payload)
+    assert res.status_code == 422
+    error = res.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert error["details"][0]["field"] == field
+
+
+def test_create_parcel_duplicate_tracking_number_returns_409(
+    client: TestClient,
+) -> None:
+    payload = {
+        "tracking_number": "TH-DUP",
+        "sender_name": "Alice",
+        "receiver_name": "Bob",
+        "destination": "Bangkok",
+    }
+    first = client.post("/parcels", json=payload)
+    assert first.status_code == 201
+
+    second = client.post("/parcels", json=payload)
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "DUPLICATE_TRACKING_NUMBER"
+
+
+def test_get_unknown_parcel_returns_404(client: TestClient) -> None:
+    res = client.get("/parcels/99999")
+    assert res.status_code == 404
+    assert res.json()["error"]["code"] == "PARCEL_NOT_FOUND"
+
+
+def test_unknown_route_returns_404_not_found(client: TestClient) -> None:
+    res = client.get("/does-not-exist")
+    assert res.status_code == 404
+    assert res.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_list_parcels_pagination_filter_and_ordering(
+    client: TestClient, make_parcel
+) -> None:
+    t0 = datetime(2026, 1, 1, 10, 0, 0, tzinfo=timezone.utc)
+    t1 = t0 + timedelta(minutes=1)
+    # Two parcels share t1 so id DESC tie-breaking is exercised.
+    p1 = make_parcel(
+        status=ParcelStatus.PENDING, tracking_number="P1", created_at=t0
+    )
+    p2 = make_parcel(
+        status=ParcelStatus.PENDING, tracking_number="P2", created_at=t1
+    )
+    p3 = make_parcel(
+        status=ParcelStatus.PENDING, tracking_number="P3", created_at=t1
+    )
+    make_parcel(status=ParcelStatus.PACKED, tracking_number="P4", created_at=t1)
+
+    page1 = client.get("/parcels", params={"page": 1, "page_size": 2, "status": "PENDING"})
+    assert page1.status_code == 200
+    body1 = page1.json()
+    assert body1["total"] == 3
+    assert body1["page"] == 1
+    assert body1["page_size"] == 2
+    assert [item["id"] for item in body1["items"]] == [p3.id, p2.id]
+
+    page2 = client.get("/parcels", params={"page": 2, "page_size": 2, "status": "PENDING"})
+    assert page2.status_code == 200
+    body2 = page2.json()
+    assert body2["total"] == 3
+    assert [item["id"] for item in body2["items"]] == [p1.id]
+
+    page3 = client.get("/parcels", params={"page": 3, "page_size": 2, "status": "PENDING"})
+    assert page3.status_code == 200
+    assert page3.json()["items"] == []
+    assert page3.json()["total"] == 3
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"page": 0},
+        {"page_size": 0},
+        {"page_size": 101},
+        {"status": "FOO"},
+    ],
+)
+def test_list_parcels_validation_errors(
+    client: TestClient, params: dict[str, object]
+) -> None:
+    res = client.get("/parcels", params=params)
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "VALIDATION_ERROR"
