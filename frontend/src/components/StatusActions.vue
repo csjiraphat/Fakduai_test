@@ -13,6 +13,17 @@ const emit = defineEmits<{
   failed: [error: unknown]
 }>()
 
+const STATUS_ACTION_META: Record<
+  ParcelStatus,
+  { label: string; icon: string }
+> = {
+  PENDING: { label: 'Reset Pending', icon: 'mdi-clock-outline' },
+  PACKED: { label: 'Pack', icon: 'mdi-package-variant-closed' },
+  SHIPPED: { label: 'Ship', icon: 'mdi-truck-delivery-outline' },
+  DELIVERED: { label: 'Deliver', icon: 'mdi-check-circle-outline' },
+  CANCELLED: { label: 'Cancel', icon: 'mdi-close-circle-outline' },
+}
+
 const notify = useNotify()
 const pendingStatus = ref<ParcelStatus | null>(null)
 const confirmTarget = ref<ParcelStatus | null>(null)
@@ -66,18 +77,20 @@ async function confirmTransition(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="parcel.allowed_transitions.length > 0" class="d-flex flex-wrap ga-1 py-1">
+  <div v-if="parcel.allowed_transitions.length > 0" class="d-flex flex-wrap ga-2 py-1">
     <v-btn
       v-for="nextStatus in parcel.allowed_transitions"
       :key="nextStatus"
-      size="x-small"
+      size="small"
+      rounded="lg"
+      :prepend-icon="STATUS_ACTION_META[nextStatus].icon"
       :color="nextStatus === 'CANCELLED' ? 'error' : statusColor[nextStatus]"
-      :variant="nextStatus === 'CANCELLED' ? 'outlined' : 'tonal'"
+      :variant="nextStatus === 'CANCELLED' ? 'outlined' : 'flat'"
       :loading="pendingStatus === nextStatus"
       :disabled="pendingStatus !== null"
       @click="openConfirm(nextStatus)"
     >
-      {{ nextStatus }}
+      {{ STATUS_ACTION_META[nextStatus].label }}
     </v-btn>
 
     <v-dialog
@@ -128,5 +141,20 @@ async function confirmTransition(): Promise<void> {
       </v-card>
     </v-dialog>
   </div>
-  <span v-else class="text-medium-emphasis">-</span>
+
+  <span
+    v-else-if="parcel.status === 'DELIVERED'"
+    class="text-caption text-success font-weight-medium d-inline-flex align-center ga-1"
+  >
+    <v-icon icon="mdi-check-all" size="16" />
+    Completed
+  </span>
+
+  <span
+    v-else
+    class="text-caption text-medium-emphasis d-inline-flex align-center ga-1"
+  >
+    <v-icon icon="mdi-lock-outline" size="15" />
+    Closed
+  </span>
 </template>
