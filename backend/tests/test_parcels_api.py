@@ -6,36 +6,64 @@ from fastapi.testclient import TestClient
 from app.models import ParcelStatus
 
 
-def test_create_parcel_trims_fields_and_starts_pending(client: TestClient) -> None:
+def _valid_payload(**overrides: object) -> dict[str, object]:
+    base: dict[str, object] = {
+        "tracking_number": "TH001",
+        "sender_name": "Alice",
+        "receiver_name": "Bob",
+        "receiver_phone": "0812345678",
+        "address_line": "99/1 ถ.พระราม 4",
+        "subdistrict": "คลองเตย",
+        "district": "คลองเตย",
+        "province": "กรุงเทพมหานคร",
+        "postal_code": "10110",
+        "notes": "ฝากไว้ที่นิติบุคคล",
+    }
+    base.update(overrides)
+    return base
+
+
+def test_create_parcel_trims_fields_composes_destination_and_starts_pending(
+    client: TestClient,
+) -> None:
     res = client.post(
         "/parcels",
-        json={
-            "tracking_number": "  TH001  ",
-            "sender_name": "  Alice ",
-            "receiver_name": " Bob  ",
-            "destination": "  Bangkok ",
-        },
+        json=_valid_payload(
+            tracking_number="  TH001  ",
+            sender_name="  Alice ",
+            receiver_name=" Bob  ",
+            receiver_phone=" 0812345678 ",
+            address_line="  99/1 ถ.พระราม 4  ",
+            subdistrict=" คลองเตย ",
+            district=" คลองเตย ",
+            province=" กรุงเทพมหานคร ",
+            postal_code=" 10110 ",
+            notes="  ฝากไว้ที่นิติบุคคล  ",
+        ),
     )
     assert res.status_code == 201
     body = res.json()
     assert body["tracking_number"] == "TH001"
     assert body["sender_name"] == "Alice"
     assert body["receiver_name"] == "Bob"
-    assert body["destination"] == "Bangkok"
+    assert body["receiver_phone"] == "0812345678"
+    assert body["postal_code"] == "10110"
+    assert body["destination"] == "99/1 ถ.พระราม 4, คลองเตย, คลองเตย, กรุงเทพมหานคร 10110"
+    assert body["notes"] == "ฝากไว้ที่นิติบุคคล"
     assert body["status"] == "PENDING"
     assert body["allowed_transitions"] == ["PACKED", "CANCELLED"]
+
+
+def test_create_parcel_blank_notes_becomes_none(client: TestClient) -> None:
+    res = client.post("/parcels", json=_valid_payload(tracking_number="TH-NOTE", notes="   "))
+    assert res.status_code == 201
+    assert res.json()["notes"] is None
 
 
 def test_create_parcel_rejects_extra_status_field(client: TestClient) -> None:
     res = client.post(
         "/parcels",
-        json={
-            "tracking_number": "TH002",
-            "sender_name": "Alice",
-            "receiver_name": "Bob",
-            "destination": "Bangkok",
-            "status": "DELIVERED",
-        },
+        json=_valid_payload(tracking_number="TH002", status="DELIVERED"),
     )
     assert res.status_code == 422
     assert res.json()["error"]["code"] == "VALIDATION_ERROR"
@@ -43,18 +71,23 @@ def test_create_parcel_rejects_extra_status_field(client: TestClient) -> None:
 
 @pytest.mark.parametrize(
     "field",
-    ["tracking_number", "sender_name", "receiver_name", "destination"],
+    [
+        "tracking_number",
+        "sender_name",
+        "receiver_name",
+        "receiver_phone",
+        "address_line",
+        "subdistrict",
+        "district",
+        "province",
+        "postal_code",
+    ],
 )
 @pytest.mark.parametrize("blank_value", ["", "   ", "\t\n"])
 def test_create_parcel_rejects_blank_fields(
     client: TestClient, field: str, blank_value: str
 ) -> None:
-    payload = {
-        "tracking_number": "TH003",
-        "sender_name": "Alice",
-        "receiver_name": "Bob",
-        "destination": "Bangkok",
-    }
+    payload = _valid_payload(tracking_number="TH003")
     payload[field] = blank_value
 
     res = client.post("/parcels", json=payload)
@@ -64,15 +97,32 @@ def test_create_parcel_rejects_blank_fields(
     assert error["details"][0]["field"] == field
 
 
+@pytest.mark.parametrize(
+    ("field", "bad_value"),
+    [
+        ("receiver_phone", "12345"),
+        ("receiver_phone", "081-234-5678"),
+        ("postal_code", "1011"),
+        ("postal_code", "ABCDE"),
+    ],
+)
+def test_create_parcel_rejects_invalid_phone_or_postal_code(
+    client: TestClient, field: str, bad_value: str
+) -> None:
+    res = client.post(
+        "/parcels",
+        json=_valid_payload(tracking_number="TH-FMT", **{field: bad_value}),
+    )
+    assert res.status_code == 422
+    error = res.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert error["details"][0]["field"] == field
+
+
 def test_create_parcel_duplicate_tracking_number_returns_409(
     client: TestClient,
 ) -> None:
-    payload = {
-        "tracking_number": "TH-DUP",
-        "sender_name": "Alice",
-        "receiver_name": "Bob",
-        "destination": "Bangkok",
-    }
+    payload = _valid_payload(tracking_number="TH-DUP")
     first = client.post("/parcels", json=payload)
     assert first.status_code == 201
 

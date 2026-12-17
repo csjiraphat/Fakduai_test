@@ -126,16 +126,34 @@ def make_parcel(db_session: Session) -> Callable[..., Parcel]:
         tracking_number: str | None = None,
         sender_name: str = "Alice",
         receiver_name: str = "Bob",
-        destination: str = "Bangkok",
+        receiver_phone: str = "0812345678",
+        address_line: str = "99/1 ถ.พระราม 4",
+        subdistrict: str = "คลองเตย",
+        district: str = "คลองเตย",
+        province: str = "กรุงเทพมหานคร",
+        postal_code: str = "10110",
+        destination: str | None = None,
+        notes: str | None = None,
         created_at: datetime | None = None,
     ) -> Parcel:
         idx = next(seq)
         now = created_at or datetime.now(timezone.utc)
+        resolved_dest = (
+            destination
+            or f"{address_line}, {subdistrict}, {district}, {province} {postal_code}"
+        )
         parcel = Parcel(
             tracking_number=tracking_number or f"TRK-{idx:04d}",
             sender_name=sender_name,
             receiver_name=receiver_name,
-            destination=destination,
+            receiver_phone=receiver_phone,
+            address_line=address_line,
+            subdistrict=subdistrict,
+            district=district,
+            province=province,
+            postal_code=postal_code,
+            destination=resolved_dest,
+            notes=notes,
             status=status,
             created_at=now,
             updated_at=now,
