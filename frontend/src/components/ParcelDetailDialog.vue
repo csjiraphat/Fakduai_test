@@ -177,7 +177,7 @@ watch(
         <v-card-text class="px-5 py-4">
           <v-row dense>
             <v-col cols="12" sm="6">
-              <v-sheet border rounded="lg" class="pa-2.5 bg-grey-lighten-5 h-100">
+              <v-sheet border rounded="lg" class="pa-3 bg-grey-lighten-5 h-100">
                 <div class="detail-label d-flex align-center ga-1 mb-1">
                   <v-icon icon="mdi-account-arrow-up-outline" size="14" />
                   Sender
@@ -189,7 +189,7 @@ watch(
             </v-col>
 
             <v-col cols="12" sm="6">
-              <v-sheet border rounded="lg" class="pa-2.5 bg-grey-lighten-5 h-100">
+              <v-sheet border rounded="lg" class="pa-3 bg-grey-lighten-5 h-100">
                 <div class="detail-label d-flex align-center ga-1 mb-1">
                   <v-icon icon="mdi-account-arrow-down-outline" size="14" />
                   Receiver
@@ -249,7 +249,7 @@ watch(
             border
             rounded="lg"
             color="amber-lighten-5"
-            class="pa-2.5 mt-3"
+            class="pa-3 mt-3"
           >
             <div class="detail-label d-flex align-center ga-1 mb-1">
               <v-icon icon="mdi-note-text-outline" size="14" />
@@ -280,7 +280,7 @@ watch(
 
         <v-divider />
 
-        <v-card-actions class="px-5 py-2.5 bg-grey-lighten-5 flex-wrap ga-2">
+        <v-card-actions class="px-5 py-3 bg-grey-lighten-5 flex-wrap ga-2">
           <StatusActions
             v-if="parcel.allowed_transitions.length > 0"
             :parcel="parcel"
