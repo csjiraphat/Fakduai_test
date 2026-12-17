@@ -103,6 +103,20 @@ defineExpose({ resetAndReload })
       :items-per-page-options="[10, 20, 50, 100]"
       @update:options="loadParcels"
     >
+      <template #item.receiver_name="{ item }">
+        <div>{{ item.receiver_name }}</div>
+        <div class="text-caption text-medium-emphasis">
+          {{ item.receiver_phone }}
+        </div>
+      </template>
+
+      <template #item.destination="{ item }">
+        <div>{{ item.destination }}</div>
+        <div v-if="item.notes" class="text-caption text-medium-emphasis">
+          Note: {{ item.notes }}
+        </div>
+      </template>
+
       <template #item.status="{ item }">
         <v-chip :color="statusColor[item.status]" size="small" label>
           {{ item.status }}

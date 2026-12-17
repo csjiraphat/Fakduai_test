@@ -92,12 +92,19 @@ Statuses: `PENDING`, `PACKED`, `SHIPPED`, `DELIVERED`, `CANCELLED`.
 ```jsonc
 // Parcel
 { "id": 1, "tracking_number": "TH001", "sender_name": "A", "receiver_name": "B",
-  "destination": "Bangkok", "status": "PENDING",
+  "receiver_phone": "0812345678", "address_line": "99/1 ถ.พระราม 4",
+  "subdistrict": "คลองเตย", "district": "คลองเตย", "province": "กรุงเทพมหานคร",
+  "postal_code": "10110",
+  "destination": "99/1 ถ.พระราม 4, คลองเตย, คลองเตย, กรุงเทพมหานคร 10110",
+  "notes": "ฝากไว้ที่นิติบุคคล", "status": "PENDING",
   "allowed_transitions": ["PACKED", "CANCELLED"],          // computed by service
   "created_at": "2026-12-17T10:00:00Z", "updated_at": "2026-12-17T10:00:00Z" }
 
-// POST /parcels body (unknown fields such as "status" -> 422)
-{ "tracking_number": "TH001", "sender_name": "A", "receiver_name": "B", "destination": "Bangkok" }
+// POST /parcels body (unknown fields such as "status" -> 422; destination is composed by backend)
+{ "tracking_number": "TH001", "sender_name": "A", "receiver_name": "B",
+  "receiver_phone": "0812345678", "address_line": "99/1 ถ.พระราม 4",
+  "subdistrict": "คลองเตย", "district": "คลองเตย", "province": "กรุงเทพมหานคร",
+  "postal_code": "10110", "notes": "ฝากไว้ที่นิติบุคคล" }
 
 // PATCH /parcels/{id}/status body
 { "status": "PACKED" }
