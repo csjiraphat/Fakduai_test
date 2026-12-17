@@ -37,7 +37,14 @@ skill `frontend-ui`.
   generic "Network error, please try again" when the request failed outright.
 - 422 on create: map `details[].field` to the matching form field's
   error-messages.
-- After create success: notify, reset the form, reload page 1.
+- Create form: 4 fields (`tracking_number`, `sender_name`, `receiver_name`,
+  `destination`) with persistent above-field `<label>` elements and
+  placeholders. After create success: notify (including `tracking_number`),
+  reset the form, reload page 1.
+- Status actions: clicking a transition or Cancel button opens a confirmation
+  dialog (`v-dialog`) showing context (e.g. `tracking_number`, current status,
+  target status) before calling `PATCH /parcels/{id}/status`; disable/show
+  loading while the request is in flight.
 - After status change success: notify, refresh the current page.
 - After a 409 on status change: notify, then refresh the current page so the
   UI shows the real current status (another user may have changed it).

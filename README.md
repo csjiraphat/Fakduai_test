@@ -124,7 +124,8 @@ All non-2xx responses return a consistent JSON structure:
 - **Single source of truth for transitions:** `ALLOWED_TRANSITIONS` lives in `backend/app/service.py`. The API returns `allowed_transitions` on every parcel so the frontend renders valid actions without duplicating business rules.
 - **Row-level locking on status updates:** `update_status` uses `SELECT ... FOR UPDATE` inside a transaction before validating and committing, preventing concurrent race conditions.
 - **Resilient cache-aside:** `GET /parcels/{id}` checks Redis first and populates it with `CACHE_TTL_SECONDS` on miss. `PATCH /parcels/{id}/status` invalidates the key after commit. Redis errors are logged and swallowed so the API remains available if Redis is down.
-- **409 vs 422 semantics:** Schema/type/blank-string errors return `422 VALIDATION_ERROR`; business rule violations (duplicate tracking number, invalid status transition) return `409 Conflict`.
+- **409 vs 422 semantics:** Schema/type/blank-string/unknown-field errors return `422 VALIDATION_ERROR`; business rule violations (duplicate tracking number, invalid status transition) return `409 Conflict`.
+- **UI safeguards:** `CreateParcelForm.vue` uses persistent above-field labels with placeholders for all 4 fields and displays `tracking_number` in the success notification; `StatusActions.vue` prompts with a confirmation dialog before calling `PATCH /parcels/{id}/status`.
 - **SQLite for unit tests:** Backend tests run against an in-memory SQLite database with a fake in-memory cache so they execute fast with zero external dependencies.
 
 ## Known Limitations
