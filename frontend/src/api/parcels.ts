@@ -96,6 +96,10 @@ export function listParcels(params: ListParcelsParams): Promise<ParcelPage> {
   return request<ParcelPage>(`/parcels?${query.toString()}`)
 }
 
+export function getParcel(id: number): Promise<Parcel> {
+  return request<Parcel>(`/parcels/${id}`)
+}
+
 export function createParcel(body: ParcelCreate): Promise<Parcel> {
   return request<Parcel>('/parcels', {
     method: 'POST',

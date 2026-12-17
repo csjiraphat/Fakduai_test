@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { ApiError, deleteParcel, listParcels } from '@/api/parcels'
 import EditParcelDialog from '@/components/EditParcelDialog.vue'
+import ParcelDetailDialog from '@/components/ParcelDetailDialog.vue'
 import StatusActions from '@/components/StatusActions.vue'
 import { useNotify } from '@/composables/useNotify'
 import {
@@ -19,6 +20,7 @@ const loading = ref(false)
 const page = ref(1)
 const pageSize = ref(10)
 const statusFilter = ref<ParcelStatus | null>(null)
+const detailParcelId = ref<number | null>(null)
 const editingParcel = ref<Parcel | null>(null)
 const deletingParcel = ref<Parcel | null>(null)
 const deleting = ref(false)
@@ -178,9 +180,14 @@ defineExpose({ resetAndReload })
       </template>
 
       <template #item.tracking_number="{ item }">
-        <span class="tracking-code font-weight-bold text-primary">
+        <button
+          type="button"
+          class="tracking-btn tracking-code font-weight-bold text-primary"
+          title="View parcel details"
+          @click="detailParcelId = item.id"
+        >
           {{ item.tracking_number }}
-        </span>
+        </button>
       </template>
 
       <template #item.receiver_name="{ item }">
@@ -222,6 +229,20 @@ defineExpose({ resetAndReload })
 
       <template #item.manage="{ item }">
         <div class="d-inline-flex align-center ga-1 flex-nowrap">
+          <v-tooltip text="View details" location="top">
+            <template #activator="{ props: tipProps }">
+              <span v-bind="tipProps" class="d-inline-block">
+                <v-btn
+                  icon="mdi-eye-outline"
+                  size="small"
+                  variant="text"
+                  color="secondary"
+                  @click="detailParcelId = item.id"
+                />
+              </span>
+            </template>
+          </v-tooltip>
+
           <v-tooltip
             :text="
               canEdit(item)
@@ -319,6 +340,17 @@ defineExpose({ resetAndReload })
       </template>
     </v-data-table-server>
 
+    <ParcelDetailDialog
+      :parcel-id="detailParcelId"
+      @close="detailParcelId = null"
+      @edit="
+        (p) => {
+          detailParcelId = null
+          editingParcel = p
+        }
+      "
+    />
+
     <EditParcelDialog
       :parcel="editingParcel"
       @close="editingParcel = null"
@@ -369,6 +401,20 @@ defineExpose({ resetAndReload })
 .tracking-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   letter-spacing: 0.02em;
+}
+
+.tracking-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  transition: text-decoration-color 0.15s ease;
+}
+
+.tracking-btn:hover {
+  text-decoration-color: currentColor;
 }
 
 .parcel-data-table :deep(thead th) {
