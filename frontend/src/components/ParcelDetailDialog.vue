@@ -289,6 +289,7 @@ watch(
           />
           <v-btn
             v-if="canEdit"
+            size="small"
             variant="tonal"
             color="primary"
             rounded="lg"
@@ -298,7 +299,7 @@ watch(
             Edit Parcel
           </v-btn>
           <v-spacer />
-          <v-btn variant="outlined" rounded="lg" @click="emit('close')">
+          <v-btn size="small" variant="outlined" rounded="lg" @click="emit('close')">
             Close
           </v-btn>
         </v-card-actions>
