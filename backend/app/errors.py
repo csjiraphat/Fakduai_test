@@ -65,6 +65,27 @@ class InvalidStatusTransition(AppError):
         )
 
 
+class ParcelActionNotAllowed(AppError):
+    """Raised when editing or deleting a parcel is forbidden in its current status."""
+
+    def __init__(
+        self,
+        action: str,
+        current_status: str,
+        allowed_statuses: list[str],
+    ) -> None:
+        super().__init__(
+            status_code=409,
+            code="PARCEL_ACTION_NOT_ALLOWED",
+            message=f"Cannot {action} parcel in {current_status} status",
+            details={
+                "action": action,
+                "current_status": current_status,
+                "allowed_statuses": allowed_statuses,
+            },
+        )
+
+
 def error_response(
     status_code: int,
     code: str,

@@ -63,6 +63,10 @@ class ParcelCreate(BaseModel):
         return value
 
 
+class ParcelUpdate(ParcelCreate):
+    """Request body for editing a parcel's details before shipment."""
+
+
 class StatusUpdate(BaseModel):
     """Request body for updating a parcel's status."""
 
