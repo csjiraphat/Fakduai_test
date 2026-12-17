@@ -18,7 +18,14 @@ export interface Parcel {
   tracking_number: string
   sender_name: string
   receiver_name: string
+  receiver_phone: string
+  address_line: string
+  subdistrict: string
+  district: string
+  province: string
+  postal_code: string
   destination: string
+  notes: string | null
   status: ParcelStatus
   allowed_transitions: ParcelStatus[]
   created_at: string
@@ -36,7 +43,13 @@ export interface ParcelCreate {
   tracking_number: string
   sender_name: string
   receiver_name: string
-  destination: string
+  receiver_phone: string
+  address_line: string
+  subdistrict: string
+  district: string
+  province: string
+  postal_code: string
+  notes?: string | null
 }
 
 export interface ValidationFieldError {

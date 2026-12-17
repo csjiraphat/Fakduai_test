@@ -46,6 +46,17 @@ def ensure_transition(current: ParcelStatus | str, target: ParcelStatus) -> None
         )
 
 
+def format_destination(
+    address_line: str,
+    subdistrict: str,
+    district: str,
+    province: str,
+    postal_code: str,
+) -> str:
+    """Compose a single human-readable destination string from structured fields."""
+    return f"{address_line}, {subdistrict}, {district}, {province} {postal_code}"
+
+
 def to_out(parcel: Parcel) -> ParcelOut:
     """Convert an ORM Parcel into ParcelOut with computed allowed_transitions."""
     status = ParcelStatus(parcel.status)
@@ -54,7 +65,14 @@ def to_out(parcel: Parcel) -> ParcelOut:
         tracking_number=parcel.tracking_number,
         sender_name=parcel.sender_name,
         receiver_name=parcel.receiver_name,
+        receiver_phone=parcel.receiver_phone,
+        address_line=parcel.address_line,
+        subdistrict=parcel.subdistrict,
+        district=parcel.district,
+        province=parcel.province,
+        postal_code=parcel.postal_code,
         destination=parcel.destination,
+        notes=parcel.notes,
         status=status,
         allowed_transitions=_ordered_allowed(status),
         created_at=parcel.created_at,
@@ -64,11 +82,25 @@ def to_out(parcel: Parcel) -> ParcelOut:
 
 def create_parcel(db: Session, payload: ParcelCreate) -> ParcelOut:
     """Create a new parcel in PENDING status, enforcing unique tracking_number."""
+    destination = format_destination(
+        address_line=payload.address_line,
+        subdistrict=payload.subdistrict,
+        district=payload.district,
+        province=payload.province,
+        postal_code=payload.postal_code,
+    )
     parcel = Parcel(
         tracking_number=payload.tracking_number,
         sender_name=payload.sender_name,
         receiver_name=payload.receiver_name,
-        destination=payload.destination,
+        receiver_phone=payload.receiver_phone,
+        address_line=payload.address_line,
+        subdistrict=payload.subdistrict,
+        district=payload.district,
+        province=payload.province,
+        postal_code=payload.postal_code,
+        destination=destination,
+        notes=payload.notes,
         status=ParcelStatus.PENDING,
     )
     db.add(parcel)

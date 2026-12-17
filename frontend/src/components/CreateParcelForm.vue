@@ -1,53 +1,15 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import type { VForm } from 'vuetify/components'
 import { ApiError, createParcel } from '@/api/parcels'
 import { useNotify } from '@/composables/useNotify'
+import {
+  THAI_PROVINCES,
+  findPostalCode,
+  getDistricts,
+  getSubdistricts,
+} from '@/data/thaiAddress'
 import type { ParcelCreate, ValidationFieldError } from '@/types/parcel'
-
-interface ParcelFieldConfig {
-  key: keyof ParcelCreate
-  id: string
-  label: string
-  placeholder: string
-  icon: string
-  maxLength: number
-}
-
-const FIELDS: ParcelFieldConfig[] = [
-  {
-    key: 'tracking_number',
-    id: 'parcel-tracking-number',
-    label: 'Tracking Number',
-    placeholder: 'e.g. TH123456789',
-    icon: 'mdi-barcode-scan',
-    maxLength: 64,
-  },
-  {
-    key: 'sender_name',
-    id: 'parcel-sender-name',
-    label: 'Sender Name',
-    placeholder: 'e.g. Alice',
-    icon: 'mdi-account-arrow-up-outline',
-    maxLength: 120,
-  },
-  {
-    key: 'receiver_name',
-    id: 'parcel-receiver-name',
-    label: 'Receiver Name',
-    placeholder: 'e.g. Bob',
-    icon: 'mdi-account-arrow-down-outline',
-    maxLength: 120,
-  },
-  {
-    key: 'destination',
-    id: 'parcel-destination',
-    label: 'Destination',
-    placeholder: 'e.g. Bangkok',
-    icon: 'mdi-map-marker-outline',
-    maxLength: 200,
-  },
-]
 
 const emit = defineEmits<{
   created: []
@@ -57,22 +19,40 @@ const notify = useNotify()
 const formRef = ref<InstanceType<typeof VForm> | null>(null)
 const submitting = ref(false)
 
-const form = reactive<ParcelCreate>({
+const form = reactive({
   tracking_number: '',
   sender_name: '',
   receiver_name: '',
-  destination: '',
+  receiver_phone: '',
+  address_line: '',
+  province: '',
+  district: '',
+  subdistrict: '',
+  postal_code: '',
+  notes: '',
 })
 
 const fieldErrors = ref<Record<string, string[]>>({})
 
-const requiredRule = (v: string): true | string =>
-  Boolean(v?.trim()) || 'Required'
+const districtOptions = computed(() =>
+  form.province ? getDistricts(form.province) : [],
+)
+const subdistrictOptions = computed(() =>
+  form.province && form.district
+    ? getSubdistricts(form.province, form.district).map((s) => s.name)
+    : [],
+)
 
+const requiredRule = (v: string | null): true | string =>
+  Boolean(v?.trim()) || 'Required'
 const maxLenRule =
   (max: number) =>
-  (v: string): true | string =>
+  (v: string | null): true | string =>
     (v?.trim().length ?? 0) <= max || `Max ${max} characters`
+const phoneRule = (v: string): true | string =>
+  /^0[0-9]{8,9}$/.test(v?.trim() ?? '') || 'Must be 9-10 digits starting with 0'
+const postalRule = (v: string): true | string =>
+  /^[0-9]{5}$/.test(v?.trim() ?? '') || 'Must be 5 digits'
 
 function clearFieldError(field: keyof ParcelCreate): void {
   if (fieldErrors.value[field]) {
@@ -82,11 +62,53 @@ function clearFieldError(field: keyof ParcelCreate): void {
   }
 }
 
+function onProvinceChange(value: string | null): void {
+  form.province = value ?? ''
+  form.district = ''
+  form.subdistrict = ''
+  form.postal_code = ''
+  clearFieldError('province')
+  clearFieldError('district')
+  clearFieldError('subdistrict')
+  clearFieldError('postal_code')
+}
+
+function onDistrictChange(value: string | null): void {
+  form.district = value ?? ''
+  form.subdistrict = ''
+  form.postal_code = ''
+  clearFieldError('district')
+  clearFieldError('subdistrict')
+  clearFieldError('postal_code')
+}
+
+function onSubdistrictChange(value: string | null): void {
+  form.subdistrict = value ?? ''
+  clearFieldError('subdistrict')
+  if (form.province && form.district && form.subdistrict) {
+    const zip = findPostalCode(form.province, form.district, form.subdistrict)
+    if (zip) {
+      form.postal_code = zip
+      clearFieldError('postal_code')
+    }
+  } else {
+    form.postal_code = ''
+  }
+}
+
 function resetForm(): void {
-  form.tracking_number = ''
-  form.sender_name = ''
-  form.receiver_name = ''
-  form.destination = ''
+  Object.assign(form, {
+    tracking_number: '',
+    sender_name: '',
+    receiver_name: '',
+    receiver_phone: '',
+    address_line: '',
+    province: '',
+    district: '',
+    subdistrict: '',
+    postal_code: '',
+    notes: '',
+  })
   fieldErrors.value = {}
   formRef.value?.resetValidation()
 }
@@ -120,11 +142,18 @@ async function onSubmit(): Promise<void> {
 
   submitting.value = true
   try {
+    const trimmedNotes = form.notes.trim()
     const created = await createParcel({
       tracking_number: form.tracking_number.trim(),
       sender_name: form.sender_name.trim(),
       receiver_name: form.receiver_name.trim(),
-      destination: form.destination.trim(),
+      receiver_phone: form.receiver_phone.trim(),
+      address_line: form.address_line.trim(),
+      province: form.province.trim(),
+      district: form.district.trim(),
+      subdistrict: form.subdistrict.trim(),
+      postal_code: form.postal_code.trim(),
+      notes: trimmedNotes || null,
     })
     notify.success(`Parcel created (${created.tracking_number})`)
     resetForm()
@@ -161,7 +190,7 @@ async function onSubmit(): Promise<void> {
         <div>
           <div class="text-h6 font-weight-bold lh-tight">Create Parcel</div>
           <div class="text-body-2 text-medium-emphasis">
-            Register a new shipment to start tracking its delivery status
+            Register a new shipment with receiver contact &amp; Thai delivery address
           </div>
         </div>
       </div>
@@ -181,31 +210,228 @@ async function onSubmit(): Promise<void> {
 
     <v-card-text class="px-6 pt-5 pb-5">
       <v-form ref="formRef" @submit.prevent="onSubmit">
+        <div class="section-title mb-3">Parcel &amp; Contact</div>
         <v-row>
-          <v-col
-            v-for="field in FIELDS"
-            :key="field.key"
-            cols="12"
-            sm="6"
-            md="3"
-          >
-            <label :for="field.id" class="field-label d-block mb-1">
-              {{ field.label }}
+          <v-col cols="12" sm="6" md="3">
+            <label for="parcel-tracking-number" class="field-label d-block mb-1">
+              Tracking Number
             </label>
             <v-text-field
-              :id="field.id"
-              v-model="form[field.key]"
-              :placeholder="field.placeholder"
-              :prepend-inner-icon="field.icon"
+              id="parcel-tracking-number"
+              v-model="form.tracking_number"
+              placeholder="e.g. TH123456789"
+              prepend-inner-icon="mdi-barcode-scan"
               variant="outlined"
               density="comfortable"
               rounded="lg"
               bg-color="grey-lighten-5"
               color="primary"
               hide-details="auto"
-              :rules="[requiredRule, maxLenRule(field.maxLength)]"
-              :error-messages="fieldErrors[field.key]"
-              @update:model-value="clearFieldError(field.key)"
+              :rules="[requiredRule, maxLenRule(50)]"
+              :error-messages="fieldErrors.tracking_number"
+              @update:model-value="clearFieldError('tracking_number')"
+            />
+          </v-col>
+
+          <v-col cols="12" sm="6" md="3">
+            <label for="parcel-sender-name" class="field-label d-block mb-1">
+              Sender Name
+            </label>
+            <v-text-field
+              id="parcel-sender-name"
+              v-model="form.sender_name"
+              placeholder="e.g. สมชาย ใจดี"
+              prepend-inner-icon="mdi-account-arrow-up-outline"
+              variant="outlined"
+              density="comfortable"
+              rounded="lg"
+              bg-color="grey-lighten-5"
+              color="primary"
+              hide-details="auto"
+              :rules="[requiredRule, maxLenRule(100)]"
+              :error-messages="fieldErrors.sender_name"
+              @update:model-value="clearFieldError('sender_name')"
+            />
+          </v-col>
+
+          <v-col cols="12" sm="6" md="3">
+            <label for="parcel-receiver-name" class="field-label d-block mb-1">
+              Receiver Name
+            </label>
+            <v-text-field
+              id="parcel-receiver-name"
+              v-model="form.receiver_name"
+              placeholder="e.g. สมหญิง รักดี"
+              prepend-inner-icon="mdi-account-arrow-down-outline"
+              variant="outlined"
+              density="comfortable"
+              rounded="lg"
+              bg-color="grey-lighten-5"
+              color="primary"
+              hide-details="auto"
+              :rules="[requiredRule, maxLenRule(100)]"
+              :error-messages="fieldErrors.receiver_name"
+              @update:model-value="clearFieldError('receiver_name')"
+            />
+          </v-col>
+
+          <v-col cols="12" sm="6" md="3">
+            <label for="parcel-receiver-phone" class="field-label d-block mb-1">
+              Receiver Phone
+            </label>
+            <v-text-field
+              id="parcel-receiver-phone"
+              v-model="form.receiver_phone"
+              placeholder="e.g. 0812345678"
+              prepend-inner-icon="mdi-phone-outline"
+              variant="outlined"
+              density="comfortable"
+              rounded="lg"
+              bg-color="grey-lighten-5"
+              color="primary"
+              hide-details="auto"
+              :rules="[requiredRule, phoneRule]"
+              :error-messages="fieldErrors.receiver_phone"
+              @update:model-value="clearFieldError('receiver_phone')"
+            />
+          </v-col>
+        </v-row>
+
+        <div class="section-title mt-5 mb-3">Delivery Address</div>
+        <v-row>
+          <v-col cols="12" md="4">
+            <label for="parcel-address-line" class="field-label d-block mb-1">
+              House No. / Street / Soi
+            </label>
+            <v-text-field
+              id="parcel-address-line"
+              v-model="form.address_line"
+              placeholder="e.g. 99/1 ซ.สุขุมวิท 10 ถ.สุขุมวิท"
+              prepend-inner-icon="mdi-home-outline"
+              variant="outlined"
+              density="comfortable"
+              rounded="lg"
+              bg-color="grey-lighten-5"
+              color="primary"
+              hide-details="auto"
+              :rules="[requiredRule, maxLenRule(200)]"
+              :error-messages="fieldErrors.address_line"
+              @update:model-value="clearFieldError('address_line')"
+            />
+          </v-col>
+
+          <v-col cols="12" sm="6" md="2">
+            <label for="parcel-province" class="field-label d-block mb-1">
+              Province (จังหวัด)
+            </label>
+            <v-autocomplete
+              id="parcel-province"
+              :model-value="form.province || null"
+              :items="THAI_PROVINCES"
+              placeholder="เลือกจังหวัด"
+              prepend-inner-icon="mdi-map-outline"
+              variant="outlined"
+              density="comfortable"
+              rounded="lg"
+              bg-color="grey-lighten-5"
+              color="primary"
+              hide-details="auto"
+              clearable
+              :rules="[requiredRule]"
+              :error-messages="fieldErrors.province"
+              @update:model-value="onProvinceChange"
+            />
+          </v-col>
+
+          <v-col cols="12" sm="6" md="2">
+            <label for="parcel-district" class="field-label d-block mb-1">
+              District (อำเภอ/เขต)
+            </label>
+            <v-autocomplete
+              id="parcel-district"
+              :model-value="form.district || null"
+              :items="districtOptions"
+              :disabled="!form.province"
+              placeholder="เลือกอำเภอ"
+              prepend-inner-icon="mdi-city-variant-outline"
+              variant="outlined"
+              density="comfortable"
+              rounded="lg"
+              bg-color="grey-lighten-5"
+              color="primary"
+              hide-details="auto"
+              clearable
+              :rules="[requiredRule]"
+              :error-messages="fieldErrors.district"
+              @update:model-value="onDistrictChange"
+            />
+          </v-col>
+
+          <v-col cols="12" sm="6" md="2">
+            <label for="parcel-subdistrict" class="field-label d-block mb-1">
+              Subdistrict (ตำบล/แขวง)
+            </label>
+            <v-autocomplete
+              id="parcel-subdistrict"
+              :model-value="form.subdistrict || null"
+              :items="subdistrictOptions"
+              :disabled="!form.district"
+              placeholder="เลือกตำบล"
+              prepend-inner-icon="mdi-map-marker-outline"
+              variant="outlined"
+              density="comfortable"
+              rounded="lg"
+              bg-color="grey-lighten-5"
+              color="primary"
+              hide-details="auto"
+              clearable
+              :rules="[requiredRule]"
+              :error-messages="fieldErrors.subdistrict"
+              @update:model-value="onSubdistrictChange"
+            />
+          </v-col>
+
+          <v-col cols="12" sm="6" md="2">
+            <label for="parcel-postal-code" class="field-label d-block mb-1">
+              Postal Code
+            </label>
+            <v-text-field
+              id="parcel-postal-code"
+              v-model="form.postal_code"
+              placeholder="Auto-filled"
+              prepend-inner-icon="mdi-mailbox-outline"
+              variant="outlined"
+              density="comfortable"
+              rounded="lg"
+              bg-color="grey-lighten-5"
+              color="primary"
+              hide-details="auto"
+              :rules="[requiredRule, postalRule]"
+              :error-messages="fieldErrors.postal_code"
+              @update:model-value="clearFieldError('postal_code')"
+            />
+          </v-col>
+        </v-row>
+
+        <v-row class="mt-2">
+          <v-col cols="12">
+            <label for="parcel-notes" class="field-label d-block mb-1">
+              Notes (Optional)
+            </label>
+            <v-text-field
+              id="parcel-notes"
+              v-model="form.notes"
+              placeholder="e.g. โทรก่อนส่ง / ฝากไว้ที่ป้อมยาม / ระวังแตก"
+              prepend-inner-icon="mdi-note-text-outline"
+              variant="outlined"
+              density="comfortable"
+              rounded="lg"
+              bg-color="grey-lighten-5"
+              color="primary"
+              hide-details="auto"
+              :rules="[maxLenRule(500)]"
+              :error-messages="fieldErrors.notes"
+              @update:model-value="clearFieldError('notes')"
             />
           </v-col>
         </v-row>
@@ -215,7 +441,7 @@ async function onSubmit(): Promise<void> {
         >
           <span class="text-caption text-medium-emphasis d-flex align-center ga-1">
             <v-icon icon="mdi-information-outline" size="16" />
-            All fields are required and trimmed on submit.
+            Postal code fills automatically when selecting subdistrict.
           </span>
 
           <div class="d-flex align-center ga-2 ml-auto">
@@ -257,8 +483,15 @@ async function onSubmit(): Promise<void> {
   line-height: 1.25;
 }
 
+.section-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: rgb(var(--v-theme-primary));
+  letter-spacing: 0.03em;
+}
+
 .field-label {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
