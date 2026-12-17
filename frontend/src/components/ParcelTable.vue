@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ApiError, deleteParcel, listParcels } from '@/api/parcels'
 import EditParcelDialog from '@/components/EditParcelDialog.vue'
 import StatusActions from '@/components/StatusActions.vue'
@@ -22,6 +22,7 @@ const statusFilter = ref<ParcelStatus | null>(null)
 const editingParcel = ref<Parcel | null>(null)
 const deletingParcel = ref<Parcel | null>(null)
 const deleting = ref(false)
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
 const statusOptions: Array<{ title: string; value: ParcelStatus | null }> = [
   { title: 'All', value: null },
@@ -29,6 +30,7 @@ const statusOptions: Array<{ title: string; value: ParcelStatus | null }> = [
 ]
 
 const headers = [
+  { title: '#', key: 'row_number', sortable: false, width: '56px' },
   { title: 'Tracking #', key: 'tracking_number', sortable: false },
   { title: 'Sender', key: 'sender_name', sortable: false },
   { title: 'Receiver', key: 'receiver_name', sortable: false },
@@ -64,6 +66,11 @@ async function loadParcels(): Promise<void> {
 }
 
 function onStatusFilterChange(): void {
+  page.value = 1
+  void loadParcels()
+}
+
+function onPageSizeChange(): void {
   page.value = 1
   void loadParcels()
 }
@@ -140,6 +147,12 @@ defineExpose({ resetAndReload })
       :items-per-page-options="[10, 20, 50, 100]"
       @update:options="loadParcels"
     >
+      <template #item.row_number="{ index }">
+        <span class="text-body-2 text-medium-emphasis font-weight-medium">
+          {{ (page - 1) * pageSize + index + 1 }}
+        </span>
+      </template>
+
       <template #item.receiver_name="{ item }">
         <div>{{ item.receiver_name }}</div>
         <div class="text-caption text-medium-emphasis">
@@ -222,6 +235,42 @@ defineExpose({ resetAndReload })
 
       <template #no-data>
         <div class="py-6 text-medium-emphasis">No parcels</div>
+      </template>
+
+      <template #bottom>
+        <v-divider />
+        <div
+          class="d-flex flex-wrap align-center justify-space-between ga-4 px-4 py-3"
+        >
+          <div class="d-flex align-center ga-2">
+            <span class="text-body-2 text-medium-emphasis">Items per page:</span>
+            <v-select
+              v-model="pageSize"
+              :items="[10, 20, 50, 100]"
+              density="compact"
+              variant="outlined"
+              hide-details
+              style="width: 88px"
+              @update:model-value="onPageSizeChange"
+            />
+          </div>
+
+          <div class="d-flex flex-wrap align-center ga-3 ml-auto">
+            <span class="text-body-2 text-medium-emphasis">
+              Page <strong>{{ page }}</strong> of <strong>{{ totalPages }}</strong>
+              ({{ total }} items)
+            </span>
+            <v-pagination
+              v-model="page"
+              :length="totalPages"
+              :total-visible="5"
+              density="comfortable"
+              rounded="lg"
+              active-color="primary"
+              @update:model-value="loadParcels"
+            />
+          </div>
+        </div>
       </template>
     </v-data-table-server>
 
