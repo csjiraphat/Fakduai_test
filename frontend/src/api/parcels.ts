@@ -4,6 +4,7 @@ import type {
   ParcelCreate,
   ParcelPage,
   ParcelStatus,
+  ParcelUpdate,
 } from '@/types/parcel'
 
 export class ApiError extends Error {
@@ -106,5 +107,18 @@ export function updateStatus(id: number, status: ParcelStatus): Promise<Parcel> 
   return request<Parcel>(`/parcels/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  })
+}
+
+export function updateParcel(id: number, body: ParcelUpdate): Promise<Parcel> {
+  return request<Parcel>(`/parcels/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  })
+}
+
+export function deleteParcel(id: number): Promise<void> {
+  return request<void>(`/parcels/${id}`, {
+    method: 'DELETE',
   })
 }
