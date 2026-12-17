@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useDisplay } from 'vuetify'
 import { ApiError, deleteParcel, listParcels } from '@/api/parcels'
 import EditParcelDialog from '@/components/EditParcelDialog.vue'
@@ -30,6 +30,9 @@ const detailParcelId = ref<number | null>(null)
 const editingParcel = ref<Parcel | null>(null)
 const deletingParcel = ref<Parcel | null>(null)
 const deleting = ref(false)
+const headerCreateRef = ref<HTMLElement | null>(null)
+const showMobileFab = ref(false)
+let headerObserver: IntersectionObserver | null = null
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
 const statusOptions: Array<{ title: string; value: ParcelStatus | null }> = [
@@ -132,6 +135,19 @@ onMounted(() => {
   if (!mdAndUp.value) {
     void loadParcels()
   }
+  if (headerCreateRef.value && typeof IntersectionObserver !== 'undefined') {
+    headerObserver = new IntersectionObserver(
+      ([entry]) => {
+        showMobileFab.value = !entry.isIntersecting
+      },
+      { threshold: 0 },
+    )
+    headerObserver.observe(headerCreateRef.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  headerObserver?.disconnect()
 })
 </script>
 
@@ -172,16 +188,19 @@ onMounted(() => {
           style="min-width: 170px"
           @update:model-value="onStatusFilterChange"
         />
-        <v-btn
-          color="primary"
-          variant="flat"
-          rounded="lg"
-          prepend-icon="mdi-plus"
-          class="flex-grow-1 flex-sm-grow-0"
-          @click="emit('create')"
-        >
-          Create Parcel
-        </v-btn>
+        <div ref="headerCreateRef" class="flex-grow-1 flex-sm-grow-0">
+          <v-btn
+            color="primary"
+            variant="flat"
+            rounded="lg"
+            prepend-icon="mdi-plus"
+            block
+            @click="emit('create')"
+          >
+            <span class="d-none d-sm-inline">Create Parcel</span>
+            <span class="d-inline d-sm-none">Create</span>
+          </v-btn>
+        </div>
       </div>
     </div>
 
@@ -556,6 +575,19 @@ onMounted(() => {
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <v-scale-transition>
+      <v-btn
+        v-if="!mdAndUp && showMobileFab"
+        icon="mdi-plus"
+        color="primary"
+        size="large"
+        elevation="6"
+        class="mobile-create-fab"
+        title="Create Parcel"
+        @click="emit('create')"
+      />
+    </v-scale-transition>
   </v-card>
 </template>
 
@@ -581,6 +613,13 @@ onMounted(() => {
 
 .tracking-btn:hover {
   text-decoration-color: currentColor;
+}
+
+.mobile-create-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1000;
 }
 
 .parcel-data-table :deep(thead th) {

@@ -468,7 +468,7 @@ async function onSubmit(): Promise<void> {
             Postal code fills automatically when selecting subdistrict.
           </span>
 
-          <div class="d-flex align-center ga-2 ml-auto">
+          <div class="d-flex flex-wrap align-center justify-end ga-2 ml-auto">
             <v-btn
               type="button"
               variant="text"
@@ -494,11 +494,12 @@ async function onSubmit(): Promise<void> {
               variant="flat"
               rounded="lg"
               prepend-icon="mdi-plus"
-              class="px-5"
+              class="px-3 px-sm-5"
               :loading="submitting"
               :disabled="submitting"
             >
-              Create Parcel
+              <span class="d-none d-sm-inline">Create Parcel</span>
+              <span class="d-inline d-sm-none">Create</span>
             </v-btn>
           </div>
         </div>
