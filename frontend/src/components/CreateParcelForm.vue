@@ -67,13 +67,13 @@ async function onSubmit(): Promise<void> {
 
   submitting.value = true
   try {
-    await createParcel({
+    const created = await createParcel({
       tracking_number: form.tracking_number.trim(),
       sender_name: form.sender_name.trim(),
       receiver_name: form.receiver_name.trim(),
       destination: form.destination.trim(),
     })
-    notify.success('Parcel created')
+    notify.success(`Parcel created (${created.tracking_number})`)
     form.tracking_number = ''
     form.sender_name = ''
     form.receiver_name = ''
@@ -109,9 +109,16 @@ async function onSubmit(): Promise<void> {
       <v-form ref="formRef" @submit.prevent="onSubmit">
         <v-row dense>
           <v-col cols="12" sm="6" md="3">
+            <label
+              for="parcel-tracking-number"
+              class="d-block text-body-2 font-weight-medium mb-1"
+            >
+              Tracking Number (from carrier)
+            </label>
             <v-text-field
+              id="parcel-tracking-number"
               v-model="form.tracking_number"
-              label="Tracking Number"
+              placeholder="e.g. TH123456789"
               variant="outlined"
               density="compact"
               :rules="[requiredRule, maxLenRule(64)]"
@@ -120,9 +127,16 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
           <v-col cols="12" sm="6" md="3">
+            <label
+              for="parcel-sender-name"
+              class="d-block text-body-2 font-weight-medium mb-1"
+            >
+              Sender Name
+            </label>
             <v-text-field
+              id="parcel-sender-name"
               v-model="form.sender_name"
-              label="Sender Name"
+              placeholder="e.g. Alice"
               variant="outlined"
               density="compact"
               :rules="[requiredRule, maxLenRule(120)]"
@@ -131,9 +145,16 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
           <v-col cols="12" sm="6" md="3">
+            <label
+              for="parcel-receiver-name"
+              class="d-block text-body-2 font-weight-medium mb-1"
+            >
+              Receiver Name
+            </label>
             <v-text-field
+              id="parcel-receiver-name"
               v-model="form.receiver_name"
-              label="Receiver Name"
+              placeholder="e.g. Bob"
               variant="outlined"
               density="compact"
               :rules="[requiredRule, maxLenRule(120)]"
@@ -142,9 +163,16 @@ async function onSubmit(): Promise<void> {
             />
           </v-col>
           <v-col cols="12" sm="6" md="3">
+            <label
+              for="parcel-destination"
+              class="d-block text-body-2 font-weight-medium mb-1"
+            >
+              Destination
+            </label>
             <v-text-field
+              id="parcel-destination"
               v-model="form.destination"
-              label="Destination"
+              placeholder="e.g. Bangkok"
               variant="outlined"
               density="compact"
               :rules="[requiredRule, maxLenRule(200)]"
