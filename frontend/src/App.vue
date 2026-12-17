@@ -6,6 +6,7 @@ import { useNotify } from '@/composables/useNotify'
 
 const { state: notifyState } = useNotify()
 const tableRef = ref<InstanceType<typeof ParcelTable> | null>(null)
+const createDialogOpen = ref(false)
 
 function onParcelCreated(): void {
   tableRef.value?.resetAndReload()
@@ -19,11 +20,12 @@ function onParcelCreated(): void {
     </v-app-bar>
 
     <v-main class="bg-grey-lighten-4">
-      <v-container class="py-6">
-        <div class="d-flex flex-column ga-6">
-          <CreateParcelForm @created="onParcelCreated" />
-          <ParcelTable ref="tableRef" />
-        </div>
+      <v-container class="py-4 py-sm-6">
+        <ParcelTable ref="tableRef" @create="createDialogOpen = true" />
+        <CreateParcelForm
+          v-model="createDialogOpen"
+          @created="onParcelCreated"
+        />
       </v-container>
     </v-main>
 

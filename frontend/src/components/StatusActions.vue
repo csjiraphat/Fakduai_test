@@ -167,7 +167,7 @@ async function confirmTransition(): Promise<void> {
             <v-icon icon="mdi-alert-circle-outline" size="18" />
             <span>Cancelling a parcel is final and cannot be undone.</span>
           </div>
-          <div v-else class="d-flex align-center justify-space-between ga-1">
+          <div v-else class="d-flex flex-wrap align-center justify-space-between ga-2">
             <template v-for="(step, idx) in FLOW_STEPS" :key="step">
               <div class="d-flex align-center ga-1">
                 <v-icon
@@ -208,7 +208,7 @@ async function confirmTransition(): Promise<void> {
         </div>
 
         <v-card-text class="px-6 py-5">
-          <div class="d-flex align-center justify-space-between ga-3">
+          <div class="d-flex flex-column flex-sm-row align-stretch align-sm-center justify-space-between ga-3">
             <v-sheet border rounded="lg" class="pa-3 bg-grey-lighten-5 flex-grow-1">
               <div class="step-label mb-1">Current Status</div>
               <v-chip :color="statusColor[parcel.status]" size="small" label>
@@ -216,7 +216,16 @@ async function confirmTransition(): Promise<void> {
               </v-chip>
             </v-sheet>
 
-            <v-icon icon="mdi-arrow-right" color="medium-emphasis" />
+            <v-icon
+              icon="mdi-arrow-right"
+              color="medium-emphasis"
+              class="d-none d-sm-flex"
+            />
+            <v-icon
+              icon="mdi-arrow-down"
+              color="medium-emphasis"
+              class="d-flex d-sm-none align-self-center"
+            />
 
             <v-sheet border rounded="lg" class="pa-3 bg-grey-lighten-5 flex-grow-1">
               <div class="step-label mb-1">New Status</div>

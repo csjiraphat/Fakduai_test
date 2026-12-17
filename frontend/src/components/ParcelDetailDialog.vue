@@ -142,7 +142,7 @@ watch(
             <v-icon icon="mdi-close-circle-outline" size="18" />
             <span>This parcel has been cancelled and closed.</span>
           </div>
-          <div v-else class="d-flex align-center justify-space-between ga-1">
+          <div v-else class="d-flex flex-wrap align-center justify-space-between ga-2">
             <template v-for="(step, idx) in FLOW_STEPS" :key="step">
               <div class="d-flex align-center ga-1">
                 <v-icon
