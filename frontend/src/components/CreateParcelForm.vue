@@ -5,6 +5,50 @@ import { ApiError, createParcel } from '@/api/parcels'
 import { useNotify } from '@/composables/useNotify'
 import type { ParcelCreate, ValidationFieldError } from '@/types/parcel'
 
+interface ParcelFieldConfig {
+  key: keyof ParcelCreate
+  id: string
+  label: string
+  placeholder: string
+  icon: string
+  maxLength: number
+}
+
+const FIELDS: ParcelFieldConfig[] = [
+  {
+    key: 'tracking_number',
+    id: 'parcel-tracking-number',
+    label: 'Tracking Number',
+    placeholder: 'e.g. TH123456789',
+    icon: 'mdi-barcode-scan',
+    maxLength: 64,
+  },
+  {
+    key: 'sender_name',
+    id: 'parcel-sender-name',
+    label: 'Sender Name',
+    placeholder: 'e.g. Alice',
+    icon: 'mdi-account-arrow-up-outline',
+    maxLength: 120,
+  },
+  {
+    key: 'receiver_name',
+    id: 'parcel-receiver-name',
+    label: 'Receiver Name',
+    placeholder: 'e.g. Bob',
+    icon: 'mdi-account-arrow-down-outline',
+    maxLength: 120,
+  },
+  {
+    key: 'destination',
+    id: 'parcel-destination',
+    label: 'Destination',
+    placeholder: 'e.g. Bangkok',
+    icon: 'mdi-map-marker-outline',
+    maxLength: 200,
+  },
+]
+
 const emit = defineEmits<{
   created: []
 }>()
@@ -36,6 +80,15 @@ function clearFieldError(field: keyof ParcelCreate): void {
     delete next[field]
     fieldErrors.value = next
   }
+}
+
+function resetForm(): void {
+  form.tracking_number = ''
+  form.sender_name = ''
+  form.receiver_name = ''
+  form.destination = ''
+  fieldErrors.value = {}
+  formRef.value?.resetValidation()
 }
 
 function isValidationErrorList(
@@ -74,11 +127,7 @@ async function onSubmit(): Promise<void> {
       destination: form.destination.trim(),
     })
     notify.success(`Parcel created (${created.tracking_number})`)
-    form.tracking_number = ''
-    form.sender_name = ''
-    form.receiver_name = ''
-    form.destination = ''
-    formRef.value?.resetValidation()
+    resetForm()
     emit('created')
   } catch (err: unknown) {
     if (err instanceof ApiError) {
@@ -103,95 +152,116 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <v-card>
-    <v-card-title>Create Parcel</v-card-title>
-    <v-card-text>
+  <v-card rounded="lg" elevation="1" border class="create-parcel-card">
+    <div class="d-flex align-center justify-space-between px-6 pt-5 pb-4 ga-4">
+      <div class="d-flex align-center ga-3">
+        <v-avatar color="primary" variant="tonal" rounded="lg" size="42">
+          <v-icon icon="mdi-package-variant-plus" />
+        </v-avatar>
+        <div>
+          <div class="text-h6 font-weight-bold lh-tight">Create Parcel</div>
+          <div class="text-body-2 text-medium-emphasis">
+            Register a new shipment to start tracking its delivery status
+          </div>
+        </div>
+      </div>
+
+      <v-chip
+        class="d-none d-sm-flex"
+        size="small"
+        color="primary"
+        variant="tonal"
+        prepend-icon="mdi-clock-outline"
+      >
+        Starts as PENDING
+      </v-chip>
+    </div>
+
+    <v-divider />
+
+    <v-card-text class="px-6 pt-5 pb-5">
       <v-form ref="formRef" @submit.prevent="onSubmit">
-        <v-row dense>
-          <v-col cols="12" sm="6" md="3">
-            <label
-              for="parcel-tracking-number"
-              class="d-block text-body-2 font-weight-medium mb-1"
-            >
-              Tracking Number (from carrier)
+        <v-row>
+          <v-col
+            v-for="field in FIELDS"
+            :key="field.key"
+            cols="12"
+            sm="6"
+            md="3"
+          >
+            <label :for="field.id" class="field-label d-block mb-1">
+              {{ field.label }}
             </label>
             <v-text-field
-              id="parcel-tracking-number"
-              v-model="form.tracking_number"
-              placeholder="e.g. TH123456789"
+              :id="field.id"
+              v-model="form[field.key]"
+              :placeholder="field.placeholder"
+              :prepend-inner-icon="field.icon"
               variant="outlined"
-              density="compact"
-              :rules="[requiredRule, maxLenRule(64)]"
-              :error-messages="fieldErrors.tracking_number"
-              @update:model-value="clearFieldError('tracking_number')"
-            />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <label
-              for="parcel-sender-name"
-              class="d-block text-body-2 font-weight-medium mb-1"
-            >
-              Sender Name
-            </label>
-            <v-text-field
-              id="parcel-sender-name"
-              v-model="form.sender_name"
-              placeholder="e.g. Alice"
-              variant="outlined"
-              density="compact"
-              :rules="[requiredRule, maxLenRule(120)]"
-              :error-messages="fieldErrors.sender_name"
-              @update:model-value="clearFieldError('sender_name')"
-            />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <label
-              for="parcel-receiver-name"
-              class="d-block text-body-2 font-weight-medium mb-1"
-            >
-              Receiver Name
-            </label>
-            <v-text-field
-              id="parcel-receiver-name"
-              v-model="form.receiver_name"
-              placeholder="e.g. Bob"
-              variant="outlined"
-              density="compact"
-              :rules="[requiredRule, maxLenRule(120)]"
-              :error-messages="fieldErrors.receiver_name"
-              @update:model-value="clearFieldError('receiver_name')"
-            />
-          </v-col>
-          <v-col cols="12" sm="6" md="3">
-            <label
-              for="parcel-destination"
-              class="d-block text-body-2 font-weight-medium mb-1"
-            >
-              Destination
-            </label>
-            <v-text-field
-              id="parcel-destination"
-              v-model="form.destination"
-              placeholder="e.g. Bangkok"
-              variant="outlined"
-              density="compact"
-              :rules="[requiredRule, maxLenRule(200)]"
-              :error-messages="fieldErrors.destination"
-              @update:model-value="clearFieldError('destination')"
+              density="comfortable"
+              rounded="lg"
+              bg-color="grey-lighten-5"
+              color="primary"
+              hide-details="auto"
+              :rules="[requiredRule, maxLenRule(field.maxLength)]"
+              :error-messages="fieldErrors[field.key]"
+              @update:model-value="clearFieldError(field.key)"
             />
           </v-col>
         </v-row>
-        <div class="d-flex justify-end mt-2">
-          <v-btn
-            type="submit"
-            color="primary"
-            :loading="submitting"
-            :disabled="submitting"
-          >
-            Create Parcel
-          </v-btn>
+
+        <div
+          class="d-flex flex-wrap align-center justify-space-between ga-3 mt-5 pt-4 border-t"
+        >
+          <span class="text-caption text-medium-emphasis d-flex align-center ga-1">
+            <v-icon icon="mdi-information-outline" size="16" />
+            All fields are required and trimmed on submit.
+          </span>
+
+          <div class="d-flex align-center ga-2 ml-auto">
+            <v-btn
+              type="button"
+              variant="text"
+              color="secondary"
+              rounded="lg"
+              :disabled="submitting"
+              @click="resetForm"
+            >
+              Reset
+            </v-btn>
+            <v-btn
+              type="submit"
+              color="primary"
+              variant="flat"
+              rounded="lg"
+              prepend-icon="mdi-plus"
+              class="px-5"
+              :loading="submitting"
+              :disabled="submitting"
+            >
+              Create Parcel
+            </v-btn>
+          </div>
         </div>
       </v-form>
     </v-card-text>
   </v-card>
 </template>
+
+<style scoped>
+.create-parcel-card {
+  border-top: 3px solid rgb(var(--v-theme-primary)) !important;
+}
+
+.lh-tight {
+  line-height: 1.25;
+}
+
+.field-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(var(--v-theme-on-surface), 0.72);
+}
+</style>
