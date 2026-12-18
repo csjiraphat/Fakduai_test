@@ -2,9 +2,11 @@ import logging
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.config import settings
 from app.errors import AppError, error_response
 from app.routes import router as parcels_router
 
@@ -15,6 +17,15 @@ app = FastAPI(
     description="API for recording parcels and managing strict status transitions.",
     version="1.0.0",
 )
+
+if settings.cors_origins_list:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins_list,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
 app.include_router(parcels_router)
 
 
